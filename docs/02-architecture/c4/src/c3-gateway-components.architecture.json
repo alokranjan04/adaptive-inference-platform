@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "sopi Gateway — C3 Components",
+    "output": "docs/02-architecture/c4/c3-gateway-components.html",
+    "quality_profile": "showcase",
+    "locale": "en"
+  },
+  "components": [
+    { "id": "client", "type": "external", "icon": "person", "label": "Client", "sublabel": "via Front Door", "pos": [40, 210], "size": [140, 310] },
+    { "id": "pg", "type": "database", "label": "PostgreSQL", "sublabel": "config snapshot, 30 s refresh", "pos": [300, 40], "size": [160, 64] },
+    { "id": "redis", "type": "database", "label": "Azure Cache for Redis", "sublabel": "rl:* · budget:* · xc:* · idx:sc · breakers", "pos": [570, 40], "size": [700, 60] },
+    { "id": "mlf", "type": "database", "label": "Policy registry", "sublabel": "MLflow artefacts", "pos": [1380, 40], "size": [160, 64] },
+    { "id": "ingress", "type": "backend", "label": "Ingress + Auth", "sublabel": "Ingress, Authenticate, ResolveTask", "tag": "stages 1–3", "pos": [300, 210], "size": [160, 70] },
+    { "id": "limits", "type": "backend", "label": "Budget + RateLimit", "sublabel": "Lua check-and-reserve", "tag": "stages 4–5", "pos": [570, 210], "size": [160, 70] },
+    { "id": "inguard", "type": "security", "label": "InboundGuard", "sublabel": "PII redact, injection", "tag": "stage 6", "pos": [840, 210], "size": [160, 70] },
+    { "id": "cache", "type": "backend", "label": "Exact + semantic cache", "sublabel": "sopi-cache", "tag": "stages 7–9", "pos": [1110, 210], "size": [160, 70] },
+    { "id": "router", "type": "backend", "label": "Route", "sublabel": "sopi-router, no I/O", "tag": "stage 10", "pos": [1380, 210], "size": [160, 70] },
+    { "id": "safety", "type": "security", "label": "Content Safety", "sublabel": "local classifier fallback", "pos": [840, 335], "size": [160, 56] },
+    { "id": "emb", "type": "backend", "label": "Embedder service", "sublabel": "bge-small class", "pos": [1110, 335], "size": [160, 56] },
+    { "id": "admit", "type": "backend", "label": "Admit", "sublabel": "free KV vs estimate", "tag": "stage 11", "pos": [1380, 450], "size": [160, 70] },
+    { "id": "dispatch", "type": "backend", "label": "Dispatch + Cascade", "sublabel": "ArmClient, ≤ 3 attempts", "tag": "stages 12, 14", "pos": [1110, 450], "size": [160, 70] },
+    { "id": "outguard", "type": "security", "label": "OutboundGuard", "sublabel": "safety windows, schema", "tag": "stage 13", "pos": [840, 450], "size": [160, 70] },
+    { "id": "respond", "type": "backend", "label": "Respond", "sublabel": "SSE framing, heartbeats", "tag": "stage 15", "pos": [570, 450], "size": [160, 70] },
+    { "id": "finalize", "type": "backend", "label": "Finalize", "sublabel": "usage, cost, cache writes", "tag": "stage 16, shielded", "pos": [570, 640], "size": [160, 70] },
+    { "id": "eh", "type": "messagebus", "label": "Event Hubs", "sublabel": "aiokafka, 50k buffer", "pos": [280, 640], "size": [160, 70] },
+    { "id": "epp", "type": "backend", "label": "Endpoint picker", "sublabel": "→ vLLM pools", "pos": [1110, 640], "size": [160, 70] },
+    { "id": "frontier", "type": "external", "label": "Frontier API", "sublabel": "Azure OpenAI", "pos": [1380, 640], "size": [160, 70] }
+  ],
+  "connections": [
+    { "id": "client-ingress", "from": "client", "to": "ingress", "label": "POST /v1/*", "variant": "emphasis" },
+    { "id": "ingress-pg", "from": "ingress", "to": "pg", "label": "keys, tasks" },
+    { "id": "ingress-limits", "from": "ingress", "to": "limits", "label": "tenant, task", "variant": "emphasis" },
+    { "id": "limits-redis", "from": "limits", "to": "redis", "label": "reserve" },
+    { "id": "limits-inguard", "from": "limits", "to": "inguard", "label": "reservation", "variant": "emphasis" },
+    { "id": "inguard-safety", "from": "inguard", "to": "safety", "label": "shields", "variant": "security" },
+    { "id": "inguard-cache", "from": "inguard", "to": "cache", "label": "redacted", "variant": "emphasis" },
+    { "id": "cache-redis", "from": "cache", "to": "redis", "label": "GET / KNN" },
+    { "id": "cache-emb", "from": "cache", "to": "emb", "label": "embed" },
+    { "id": "cache-router", "from": "cache", "to": "router", "label": "on miss", "variant": "emphasis" },
+    { "id": "mlf-router", "from": "mlf", "to": "router", "label": "policy", "variant": "dashed" },
+    { "id": "router-admit", "from": "router", "to": "admit", "label": "arm order", "variant": "emphasis" },
+    { "id": "admit-dispatch", "from": "admit", "to": "dispatch", "label": "ticket", "variant": "emphasis" },
+    { "id": "dispatch-epp", "from": "dispatch", "to": "epp", "label": "self-hosted" },
+    { "id": "dispatch-frontier", "from": "dispatch", "to": "frontier", "label": "frontier arm" },
+    { "id": "dispatch-outguard", "from": "dispatch", "to": "outguard", "label": "tokens", "variant": "emphasis" },
+    { "id": "outguard-safety", "from": "outguard", "to": "safety", "label": "filter", "variant": "security" },
+    { "id": "outguard-respond", "from": "outguard", "to": "respond", "label": "filtered", "variant": "emphasis" },
+    { "id": "respond-client", "from": "respond", "to": "client", "label": "SSE + usage chunk", "variant": "emphasis" },
+    { "id": "respond-finalize", "from": "respond", "to": "finalize", "label": "after response", "variant": "dashed" },
+    { "id": "finalize-eh", "from": "finalize", "to": "eh", "label": "events", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "emerald", "title": "Short-circuits", "items": ["401/403 auth · 429 budget or rate limit", "400 guardrail_blocked · 200 on cache hit", "503 no arm or capacity_exceeded"] },
+    { "dot": "amber", "title": "Cascade (before first byte)", "items": ["Error, TTFT timeout, breaker open", "Schema fail, low confidence, safety block", "Next arm from decision.arm_order, max 3"] },
+    { "dot": "rose", "title": "Degraded modes", "items": ["Redis down: no caches, limiter fail-open 60 s", "Embedder down: skip semantic cache", "Finalize always runs, never blocks response"] }
+  ]
+}

@@ -8,6 +8,8 @@
 
 Two purposes: (1) **performance tests** that gate releases (TC-PERF-*), and (2) **benchmarks** BM-1..BM-5 that replace modelled assumptions with measured numbers.
 
+> **Current build: local-only (ADR-0016).** Sections 1–4 describe the production-scale protocol. Section 5 is what actually runs now, scaled to the RTX 4060 laptop, with results labelled `LOCAL-MEASURED (RTX 4060)`.
+
 ## 1. Rules for credible numbers
 
 1. Fix and record: hardware SKU, driver/CUDA, vLLM version (digest), model + quantisation, flags, trace file hash, client harness commit.
@@ -16,6 +18,7 @@ Two purposes: (1) **performance tests** that gate releases (TC-PERF-*), and (2) 
 4. Publish harness and configs in `bench/` with the results.
 5. Every chart separates measured from modelled values.
 6. Results registered in `bench/results/<BM-id>/<date>/` with a manifest; the cost model cites the run ID.
+7. Every manifest carries a `scale` label: `LOCAL-MEASURED (RTX 4060)` or `MEASURED (<SKU>)`. Local results never replace H100 cost assumptions.
 
 ## 2. Workload traces
 
@@ -67,3 +70,33 @@ Tools: k6 with SSE extension for HTTP streaming metrics (TTFT, ITL per request);
 
 - Quality comparisons: paired bootstrap (10,000 resamples) over items; non-inferiority margin per family (default 1 point on task metric, 0.02 on win-rate).
 - A/B: CUPED-adjusted difference in reward per request; sequential testing with alpha spending (O'Brien-Fleming) to allow early stop.
+
+## 5. Local benchmark profile (RTX 4060 laptop, current build)
+
+### 5.1 Fixed conditions (recorded in every manifest)
+
+RTX 4060 Laptop 8 GB (driver version, free VRAM at start), i7-14700HX, 32 GB RAM, WSL2 kernel, Docker Desktop version, vLLM image digest, model + revision hash, flags, trace hash, laptop on AC power in "performance" mode, GPU temperature at start and end (thermal throttling invalidates a run if clocks drop > 15%). Close GPU-heavy desktop apps first.
+
+### 5.2 Local traces
+
+| Trace | Shape (scaled) |
+|-------|----------------|
+| `chat-mix-s` | Input p50 300 / p95 1.5k tokens; output p50 150 / p95 500 |
+| `rag-long-s` | Shared 1k-token system prompt + 2–6k context; output ≤ 300 |
+| `extract-s` | Short JSON-schema outputs (≤ 200 tokens) |
+
+RPS ladder: 0.5, 1, 2, 4, 8, 16 (stop at SLO breach). 3 runs × 5 min after 1 min warm-up.
+
+### 5.3 Local benchmarks
+
+| ID | Question (scaled) | Configurations | Metrics | What it proves |
+|----|-------------------|----------------|---------|----------------|
+| BM-1L | Serving config effects on one consumer GPU | Qwen2.5-1.5B: BF16 vs AWQ INT4 vs FP8 (if the pinned vLLM supports it on Ada); prefix caching on/off; chunked prefill on/off; LoRA count 1/2/4/8; `max-num-seqs` 4–32; n-gram speculative on/off. Profile B: Qwen2.5-7B-AWQ at 4k context. Ollama 7B Q4 on CPU for reference. | Goodput at local SLO (§4 of the [local profile](../11-delivery/local-deployment-profile.md#4-local-acceptance-targets)), p50/p95 TTFT and ITL, tokens/s, VRAM used | Relative gains of each optimisation; local SLO capacity; `w_in/w_out` ratio on this hardware |
+| BM-2L | Cost/quality Pareto with small models | Golden sets through Qwen2.5-0.5B, 1.5B base, 1.5B + task adapter, 7B Q4 (CPU) and 7B AWQ (GPU); optional real frontier if a key is added | Primary metric per family (absolute where gold labels exist: F1, exact match, SQL execution), judge win-rate vs the 7B, latency per item | Whether a small model plus adapter matches a 4–5× bigger model per family. **Local Gate 2:** 1.5B + adapter non-inferior to 7B on ≥ 3 families |
+| BM-3L | Learned router vs static rules | Synthetic replay of mixed tasks with simulated feedback and local judge labels; OPE first, then an A/B on the replay | Reward, cost (price-book MODELLED), floor violations, regret vs oracle | Router logic and OPE work end to end. **Local Gate 3:** bandit beats static at equal quality on the replay |
+| BM-4L | Caching savings and risk | Semantic thresholds 0.90–0.99 on paraphrase sets; prefix caching with and without EPP affinity using **two** Qwen2.5-0.5B vLLM replicas on the GPU (`--gpu-memory-utilization 0.35` each) | Hit rate, judge-verified false-hit rate, TTFT reduction | Threshold choices and cache-aware routing gains |
+| BM-5L | Does the loop compound? | Two QLoRA rounds (SFT then DPO) on Qwen2.5-1.5B, or 0.5B if VRAM-bound; GRPO on 0.5B for one verifiable family (JSON extraction) | Golden-set score per round, share of replay traffic the router moves to `slm`, gate regressions caught, GPU-hours per round | The learning loop and its gates. **Local Gate 4:** 2 consecutive rounds with no regression |
+
+### 5.4 Local performance tests
+
+TC-PERF-001..003 and 006..009 run on the laptop against MockArm and the real `slm` arm with the local targets. TC-PERF-004/005 (production SLOs at fleet load) are deferred until a production-class environment exists; their local counterpart is BM-1L at the local SLO. The traceability matrix marks them `deferred (ADR-0016)`.

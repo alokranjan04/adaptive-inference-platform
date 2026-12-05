@@ -6,7 +6,8 @@
 | Owner | SRE Lead |
 | Requirements | NFR-OBS-001/002, G-3, G-6, FR-REL-003 |
 | Stack | OpenTelemetry SDK + Collector · Azure Managed Prometheus · Azure Managed Grafana · Tempo or Application Insights (traces) · Loki or Log Analytics (logs) · DCGM exporter. Locally: OTel Collector, Prometheus, Grafana, Jaeger, Loki via docker compose. |
-| Last updated | 2026-12-05 |
+| Last updated | 2026-12-06 |
+| Current deployment | **Local stack** (ADR-0016) — see §9. Sections 1–8 are written for production and apply locally unless §9 says otherwise. |
 
 ## 1. Signals and their jobs
 
@@ -147,3 +148,27 @@ Every alert: severity, owner, `runbook_url`, dashboard link (NFR-OBS-002; TC-OBS
 ## 8. Cost observability
 
 Every trace and usage event carries cost; FinOps dashboard shows per tenant/task/arm cost (direct vs allocated), frontier-equivalent, savings ratio, and month-end forecast. Weekly cost report per tenant is generated from `usage_daily` (FR-CST-002) and labelled `direct`/`allocated`.
+
+## 9. Local observability profile (current build)
+
+| Concern | Production | Local (laptop) |
+|---------|------------|----------------|
+| Metrics | Azure Managed Prometheus | Prometheus container (retention 15 days, scrape 15 s) |
+| Dashboards | Azure Managed Grafana | Grafana container with the same dashboards-as-code from `deploy/dashboards/` |
+| Traces | Tempo / Application Insights | Jaeger all-in-one (Badger storage, 3-day retention) via the OTel Collector |
+| Logs | Loki / Log Analytics | Loki + Promtail containers (7-day retention) |
+| GPU metrics | DCGM exporter | DCGM does not run on a WDDM laptop GPU; use an `nvidia-smi`-based exporter (e.g. nvidia_gpu_exporter) on the Windows host. Map: `DCGM_FI_DEV_GPU_UTIL` → `nvidia_smi_utilization_gpu_ratio`, `DCGM_FI_DEV_FB_USED` → `nvidia_smi_memory_used_bytes`; add temperature and clock throttle reasons. XID alerts are not available. |
+| vLLM metrics | Scraped per pool | Scraped from the vLLM container (`host.docker.internal:8000/metrics`) and from MockArm replicas in kind |
+| Alert routing | Action groups → paging | Alertmanager → Grafana UI and optional desktop/email notification; there is no paging. Severity "Page" means "fix before continuing work". |
+| Sampling | Head 10% + tail rules | 100% of traces (volume is small) |
+
+Alerts that cannot fire locally: ALR-SRV-03 (XID), ALR-CST-02 (frontier burst, unless a real key is configured), region-level alerts. Local-only alerts:
+
+| ID | Alert | Condition | Runbook |
+|----|-------|-----------|---------|
+| ALR-LOC-01 | GPU memory near full | VRAM used > 7.6 GB for 2 min | RB-L02 |
+| ALR-LOC-02 | GPU thermal throttling | Temperature > 85 °C or throttle reason active for 5 min | RB-L04 |
+| ALR-LOC-03 | WSL/Docker memory pressure | Container memory > 90% of the `.wslconfig` limit | RB-L03 |
+| ALR-LOC-04 | Disk low | Free disk < 30 GB (model cache, Delta tables, Prometheus) | RB-L06 |
+
+Local benchmark dashboards add panels for VRAM, GPU temperature and clocks, so throttled runs can be discarded (performance plan §5.1).

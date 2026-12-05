@@ -1,0 +1,572 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "sopi — C2 Containers",
+    "output": "docs/02-architecture/c4/c2-containers.html",
+    "quality_profile": "showcase",
+    "locale": "en"
+  },
+  "components": [
+    {
+      "id": "dev",
+      "type": "external",
+      "icon": "person",
+      "label": "App developer",
+      "sublabel": "OpenAI SDK",
+      "pos": [
+        40,
+        370
+      ],
+      "size": [
+        130,
+        70
+      ]
+    },
+    {
+      "id": "afd",
+      "type": "cloud",
+      "label": "Front Door + WAF",
+      "sublabel": "edge, latency routing",
+      "pos": [
+        250,
+        370
+      ],
+      "size": [
+        130,
+        70
+      ]
+    },
+    {
+      "id": "gw",
+      "type": "backend",
+      "label": "Gateway",
+      "sublabel": "FastAPI, stateless",
+      "tag": "router in-process",
+      "pos": [
+        480,
+        270
+      ],
+      "size": [
+        230,
+        250
+      ]
+    },
+    {
+      "id": "emb",
+      "type": "backend",
+      "label": "Embedder",
+      "sublabel": "ONNX small encoder",
+      "pos": [
+        480,
+        150
+      ],
+      "size": [
+        115,
+        64
+      ]
+    },
+    {
+      "id": "redis",
+      "type": "database",
+      "label": "Redis Enterprise",
+      "sublabel": "cache, limits, vectors",
+      "pos": [
+        605,
+        150
+      ],
+      "size": [
+        130,
+        64
+      ]
+    },
+    {
+      "id": "epp",
+      "type": "backend",
+      "label": "Endpoint picker",
+      "sublabel": "prefix / queue / KV",
+      "pos": [
+        805,
+        270
+      ],
+      "size": [
+        150,
+        70
+      ]
+    },
+    {
+      "id": "eml",
+      "type": "backend",
+      "label": "vLLM embeddings pool",
+      "sublabel": "/v1/embeddings",
+      "pos": [
+        805,
+        380
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "ext",
+      "type": "external",
+      "label": "Frontier APIs",
+      "sublabel": "Azure OpenAI, others",
+      "pos": [
+        805,
+        470
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "blob",
+      "type": "database",
+      "label": "Blob Storage",
+      "sublabel": "weights, adapters, files",
+      "pos": [
+        1040,
+        50
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "slm",
+      "type": "backend",
+      "label": "vLLM SLM pool",
+      "sublabel": "~8B + multi-LoRA",
+      "pos": [
+        1040,
+        250
+      ],
+      "size": [
+        150,
+        70
+      ]
+    },
+    {
+      "id": "mid",
+      "type": "backend",
+      "label": "vLLM mid pool",
+      "sublabel": "~70B, TP=4/8, FP8",
+      "pos": [
+        1040,
+        360
+      ],
+      "size": [
+        150,
+        70
+      ]
+    },
+    {
+      "id": "bat",
+      "type": "backend",
+      "label": "Batch API + scheduler",
+      "sublabel": "FastAPI + Kueue",
+      "pos": [
+        805,
+        50
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "bw",
+      "type": "backend",
+      "label": "Batch workers",
+      "sublabel": "vLLM offline, spot",
+      "pos": [
+        805,
+        160
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "keda",
+      "type": "cloud",
+      "label": "KEDA",
+      "sublabel": "queue / KV autoscaling",
+      "pos": [
+        1040,
+        470
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "prom",
+      "type": "cloud",
+      "label": "Managed Prometheus",
+      "sublabel": "+ Grafana, App Insights",
+      "pos": [
+        1040,
+        580
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "jw",
+      "type": "backend",
+      "label": "Judge worker",
+      "sublabel": "cross-family LLM judge",
+      "pos": [
+        805,
+        580
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "admin",
+      "type": "external",
+      "icon": "person",
+      "label": "Tenant admin",
+      "sublabel": "/admin/v1/*",
+      "pos": [
+        40,
+        720
+      ],
+      "size": [
+        130,
+        64
+      ]
+    },
+    {
+      "id": "adm",
+      "type": "backend",
+      "label": "Admin API",
+      "sublabel": "tenants, keys, policies",
+      "pos": [
+        250,
+        720
+      ],
+      "size": [
+        130,
+        64
+      ]
+    },
+    {
+      "id": "pg",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "control plane",
+      "pos": [
+        480,
+        720
+      ],
+      "size": [
+        110,
+        64
+      ]
+    },
+    {
+      "id": "eh",
+      "type": "messagebus",
+      "label": "Event Hubs",
+      "sublabel": "Kafka API",
+      "pos": [
+        600,
+        720
+      ],
+      "size": [
+        110,
+        64
+      ]
+    },
+    {
+      "id": "adls",
+      "type": "database",
+      "label": "ADLS Gen2 + Delta",
+      "sublabel": "bronze / silver / gold",
+      "pos": [
+        1040,
+        720
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "rc",
+      "type": "backend",
+      "label": "Release controller",
+      "sublabel": "shadow → canary, rollback",
+      "pos": [
+        465,
+        860
+      ],
+      "size": [
+        140,
+        64
+      ]
+    },
+    {
+      "id": "mlf",
+      "type": "database",
+      "label": "MLflow registry",
+      "sublabel": "candidates, lineage",
+      "pos": [
+        805,
+        860
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "evr",
+      "type": "backend",
+      "label": "Eval runner",
+      "sublabel": "golden sets, EG-1..6",
+      "pos": [
+        805,
+        990
+      ],
+      "size": [
+        150,
+        64
+      ]
+    },
+    {
+      "id": "aml",
+      "type": "cloud",
+      "label": "Azure ML training",
+      "sublabel": "SFT, DPO, GRPO",
+      "pos": [
+        1040,
+        860
+      ],
+      "size": [
+        150,
+        64
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "dev-afd",
+      "from": "dev",
+      "to": "afd",
+      "label": "/v1/*",
+      "variant": "emphasis"
+    },
+    {
+      "id": "afd-gw",
+      "from": "afd",
+      "to": "gw",
+      "label": "Private Link",
+      "variant": "emphasis"
+    },
+    {
+      "id": "gw-emb",
+      "from": "gw",
+      "to": "emb",
+      "label": "embed"
+    },
+    {
+      "id": "gw-redis",
+      "from": "gw",
+      "to": "redis",
+      "label": "lookups"
+    },
+    {
+      "id": "gw-epp",
+      "from": "gw",
+      "to": "epp",
+      "label": "select pod",
+      "variant": "emphasis"
+    },
+    {
+      "id": "gw-eml",
+      "from": "gw",
+      "to": "eml",
+      "label": "embeddings"
+    },
+    {
+      "id": "gw-ext",
+      "from": "gw",
+      "to": "ext",
+      "label": "frontier"
+    },
+    {
+      "id": "epp-slm",
+      "from": "epp",
+      "to": "slm",
+      "label": "stream",
+      "variant": "emphasis"
+    },
+    {
+      "id": "epp-mid",
+      "from": "epp",
+      "to": "mid",
+      "label": "stream"
+    },
+    {
+      "id": "slm-blob",
+      "from": "slm",
+      "to": "blob",
+      "label": "load weights",
+      "variant": "dashed"
+    },
+    {
+      "id": "bat-blob",
+      "from": "bat",
+      "to": "blob",
+      "label": "files"
+    },
+    {
+      "id": "bat-bw",
+      "from": "bat",
+      "to": "bw",
+      "label": "Kueue jobs"
+    },
+    {
+      "id": "bw-slm",
+      "from": "bw",
+      "to": "slm",
+      "label": "runs SLM"
+    },
+    {
+      "id": "keda-mid",
+      "from": "keda",
+      "to": "mid",
+      "label": "scale"
+    },
+    {
+      "id": "keda-slm",
+      "from": "keda",
+      "to": "slm",
+      "label": "scale"
+    },
+    {
+      "id": "prom-keda",
+      "from": "prom",
+      "to": "keda",
+      "label": "queue, KV"
+    },
+    {
+      "id": "jw-ext",
+      "from": "jw",
+      "to": "ext",
+      "label": "judge calls"
+    },
+    {
+      "id": "jw-adls",
+      "from": "jw",
+      "to": "adls",
+      "label": "labels"
+    },
+    {
+      "id": "gw-pg",
+      "from": "gw",
+      "to": "pg",
+      "label": "config read"
+    },
+    {
+      "id": "gw-eh",
+      "from": "gw",
+      "to": "eh",
+      "label": "events",
+      "variant": "dashed"
+    },
+    {
+      "id": "eh-adls",
+      "from": "eh",
+      "to": "adls",
+      "label": "Capture → bronze",
+      "variant": "dashed"
+    },
+    {
+      "id": "admin-adm",
+      "from": "admin",
+      "to": "adm",
+      "label": "HTTPS"
+    },
+    {
+      "id": "adm-pg",
+      "from": "adm",
+      "to": "pg",
+      "label": "SQL"
+    },
+    {
+      "id": "rc-pg",
+      "from": "rc",
+      "to": "pg",
+      "label": "weights"
+    },
+    {
+      "id": "rc-mlf",
+      "from": "rc",
+      "to": "mlf",
+      "label": "candidates"
+    },
+    {
+      "id": "evr-mlf",
+      "from": "evr",
+      "to": "mlf",
+      "label": "eval runs"
+    },
+    {
+      "id": "aml-adls",
+      "from": "aml",
+      "to": "adls",
+      "label": "gold data"
+    },
+    {
+      "id": "aml-mlf",
+      "from": "aml",
+      "to": "mlf",
+      "label": "register"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Online data plane",
+      "items": [
+        "Gateway: auth, guardrails, cache, router, dispatch, events",
+        "Gateway is the only entry; router is a library in it (ADR-0005)",
+        "Self-hosted arms via endpoint picker; frontier as fallback",
+        "Admission uses free KV tokens from the picker"
+      ]
+    },
+    {
+      "dot": "violet",
+      "title": "Learning plane",
+      "items": [
+        "Events → lakehouse → judge labels → gold datasets",
+        "Training registers candidates in MLflow",
+        "Eval gates, then release controller owns traffic weights"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Not drawn as lines",
+      "items": [
+        "All services emit OTel metrics/traces to Prometheus",
+        "Mid pool also loads weights from Blob",
+        "Key Vault (CSI) holds secrets; Entra for identity"
+      ]
+    }
+  ]
+}

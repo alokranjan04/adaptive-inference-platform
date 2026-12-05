@@ -2,6 +2,8 @@
 
 **Status:** Draft v0.1 · **Phase:** 2 · **Requirements:** FR-SCL-001..004, FR-GW-010 · **ADR:** 0012
 
+> **Current build (ADR-0016):** KEDA and Kueue run in kind and scale MockArm deployments that export vLLM-compatible metrics. Node autoscaling, warm-spare nodes and GPU cold start are production-target behaviour, verified by config validation only.
+
 ## 1. Principles
 
 GPU capacity is slow to add (new node + model load = minutes). Scale on **leading** signals (queue, KV), keep warm capacity, shed or divert load (frontier burst) rather than letting latency collapse. GPU utilisation is observed, never a trigger.

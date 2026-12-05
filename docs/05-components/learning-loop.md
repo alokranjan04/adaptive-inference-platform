@@ -6,6 +6,8 @@
 
 Make the small models good enough to take more traffic, every month, without leaking data or shipping regressions.
 
+> **Current build (ADR-0016):** training runs on the RTX 4060 (QLoRA SFT/DPO on Qwen2.5-0.5B/1.5B, GRPO on 0.5B); the judge is Llama-3.2-3B or Gemma-2-2B via Ollama (a different family from the Qwen candidates); the lakehouse is MinIO + delta-rs. Azure ML job specs are kept and validated, not run.
+
 ## 2. Pipeline stages
 
 | # | Stage | Job | Schedule | Output |

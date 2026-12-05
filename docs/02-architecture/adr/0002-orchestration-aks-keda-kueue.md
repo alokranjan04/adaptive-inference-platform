@@ -1,6 +1,7 @@
 # ADR-0002: AKS + KEDA + Kueue; gateway-only mode supported
 
 - **Status:** Accepted · **Date:** 2026-12-05
+- **Amended by:** [ADR-0016](0016-local-only-deployment-target.md) — for the current build this applies to the production target only; the laptop deployment is described in the [local deployment profile](../../11-delivery/local-deployment-profile.md).
 
 ## Context
 We need control of GPU packing, multi-LoRA, cache-aware routing and spot batch. Managed endpoints simplify operations but hide these levers.

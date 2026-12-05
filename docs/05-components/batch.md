@@ -6,6 +6,8 @@
 
 Run non-interactive bulk inference (document processing, evals, embedding backfills, synthetic data) cheaply on spot and idle GPUs within 24 h, never competing with interactive traffic at peak.
 
+> **Current build (ADR-0016):** Kueue in kind with CPU/MockArm or `slm` workers; spot eviction is simulated with pod kills; Service Bus is replaced by a Redpanda topic behind the same interface.
+
 ## 2. Flow
 
 1. Client uploads JSONL via `POST /v1/files` (`purpose=batch`) → Blob `batch-files/<tenant>/<file_id>`.

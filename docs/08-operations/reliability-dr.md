@@ -5,7 +5,8 @@
 | Status | Draft v0.1 |
 | Owner | SRE Lead |
 | Requirements | NFR-REL-001/002, SLO-2/4/5, ADR-0013 |
-| Last updated | 2026-12-05 |
+| Last updated | 2026-12-06 |
+| Current deployment | Local laptop (ADR-0016). Multi-region and managed-service recovery are production-target content. Locally: two-stack failover simulation behind Envoy (TC-DR-001 simulated), `pg_dump`/restore and PITR-style WAL archive drills on the local Postgres (TC-DR-002), and Chaos Mesh in kind for pod-level faults. |
 
 ## 1. Failure mode and effects analysis (FMEA)
 

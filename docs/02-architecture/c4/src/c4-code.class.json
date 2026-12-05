@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "diagram_type": "class",
+  "meta": {
+    "title": "sopi — C4 Code: gateway stages, router, arm clients",
+    "output": "docs/02-architecture/c4/c4-code.html",
+    "quality_profile": "showcase",
+    "locale": "en"
+  },
+  "layout": { "mode": "grid" },
+  "types": [
+    {
+      "id": "request_context", "label": "RequestContext", "kind": "record", "sublabel": "Mutable per-request state", "row": 0, "col": 0,
+      "attributes": [
+        { "name": "request_id", "type": "str" },
+        { "name": "tenant", "type": "TenantConfig" },
+        { "name": "task", "type": "TaskConfig" },
+        { "name": "decision", "type": "RoutingDecision" }
+      ]
+    },
+    {
+      "id": "stage", "label": "Stage", "kind": "interface", "sublabel": "One of 16 ordered pipeline stages", "row": 0, "col": 1,
+      "methods": [
+        { "name": "__call__", "parameters": "ctx: RequestContext", "returns": "StageResult", "abstract": true }
+      ]
+    },
+    {
+      "id": "router", "label": "Router", "kind": "interface", "sublabel": "Sync, CPU-only, no I/O", "row": 0, "col": 2,
+      "methods": [
+        { "name": "decide", "parameters": "ctx: RoutingContext", "returns": "RoutingDecision", "abstract": true }
+      ]
+    },
+    {
+      "id": "routing_context", "label": "RoutingContext", "kind": "record", "sublabel": "Frozen dataclass", "row": 0, "col": 3,
+      "attributes": [
+        { "name": "features", "type": "FeatureVector" },
+        { "name": "requested_model", "type": "str" },
+        { "name": "est_prompt_tokens", "type": "int" },
+        { "name": "rng_seed", "type": "int" }
+      ]
+    },
+    {
+      "id": "dispatch_stage", "label": "Dispatch", "kind": "class", "sublabel": "Stage 12, with Cascade (14)", "row": 1, "col": 0,
+      "methods": [
+        { "name": "__call__", "parameters": "ctx", "returns": "StageResult" }
+      ]
+    },
+    {
+      "id": "route_stage", "label": "Route", "kind": "class", "sublabel": "Stage 10", "row": 1, "col": 1,
+      "methods": [
+        { "name": "__call__", "parameters": "ctx", "returns": "StageResult" }
+      ]
+    },
+    {
+      "id": "sopi_router", "label": "PolicyRouter", "kind": "class", "sublabel": "Hard rules, then active policy", "row": 1, "col": 2,
+      "attributes": [
+        { "name": "policy", "type": "Policy", "visibility": "private" }
+      ],
+      "methods": [
+        { "name": "decide", "parameters": "ctx", "returns": "RoutingDecision" }
+      ]
+    },
+    {
+      "id": "routing_decision", "label": "RoutingDecision", "kind": "record", "sublabel": "Frozen; logged for OPE", "row": 1, "col": 3,
+      "attributes": [
+        { "name": "arm_order", "type": "list[str]" },
+        { "name": "propensity", "type": "float" },
+        { "name": "explored", "type": "bool" },
+        { "name": "policy_version", "type": "str" }
+      ]
+    },
+    {
+      "id": "arm_client", "label": "ArmClient", "kind": "interface", "sublabel": "Protocol per upstream arm", "row": 2, "col": 0,
+      "methods": [
+        { "name": "chat", "parameters": "req: UpstreamRequest", "returns": "AsyncIterator[Chunk]", "abstract": true },
+        { "name": "embed", "parameters": "...", "returns": "Embeddings", "abstract": true }
+      ]
+    },
+    {
+      "id": "policy", "label": "Policy", "kind": "interface", "sublabel": "Versioned artefact, hot-swapped", "row": 2, "col": 2,
+      "methods": [
+        { "name": "probabilities", "parameters": "x, arms", "returns": "dict[str, float]", "abstract": true }
+      ]
+    },
+    {
+      "id": "vllm_client", "label": "VLLMClient", "kind": "class", "sublabel": "Via endpoint picker; model = base or LoRA", "row": 3, "col": 0,
+      "methods": [
+        { "name": "chat", "parameters": "req", "returns": "AsyncIterator[Chunk]" }
+      ]
+    },
+    {
+      "id": "aoai_client", "label": "AzureOpenAIClient", "kind": "class", "sublabel": "Frontier arm", "row": 3, "col": 1,
+      "methods": [
+        { "name": "chat", "parameters": "req", "returns": "AsyncIterator[Chunk]" }
+      ]
+    },
+    {
+      "id": "static_policy", "label": "StaticPolicy", "kind": "class", "sublabel": "Phase 2 lookup table", "row": 3, "col": 2,
+      "attributes": [
+        { "name": "static_table", "type": "dict", "visibility": "private" }
+      ]
+    },
+    {
+      "id": "linucb_policy", "label": "LinUCBPolicy", "kind": "class", "sublabel": "Phase 3 default bandit", "row": 3, "col": 3,
+      "attributes": [
+        { "name": "alpha", "type": "float" },
+        { "name": "theta", "type": "dict[arm, ndarray]", "visibility": "private" }
+      ]
+    }
+  ],
+  "relationships": [
+    { "id": "stage-ctx", "from": "stage", "to": "request_context", "kind": "dependency", "label": "reads / writes" },
+    { "id": "dispatch-stage", "from": "dispatch_stage", "to": "stage", "kind": "realization" },
+    { "id": "route-stage", "from": "route_stage", "to": "stage", "kind": "realization" },
+    { "id": "route-router", "from": "route_stage", "to": "router", "kind": "dependency", "label": "decide()" },
+    { "id": "router-rctx", "from": "router", "to": "routing_context", "kind": "dependency" },
+    { "id": "router-decision", "from": "router", "to": "routing_decision", "kind": "dependency", "label": "returns" },
+    { "id": "sopi-router", "from": "sopi_router", "to": "router", "kind": "realization" },
+    { "id": "router-policy", "from": "sopi_router", "to": "policy", "kind": "composition", "label": "active policy" },
+    { "id": "dispatch-arm", "from": "dispatch_stage", "to": "arm_client", "kind": "dependency", "label": "per arm attempt" },
+    { "id": "vllm-arm", "from": "vllm_client", "to": "arm_client", "kind": "realization" },
+    { "id": "aoai-arm", "from": "aoai_client", "to": "arm_client", "kind": "realization" },
+    { "id": "static-policy", "from": "static_policy", "to": "policy", "kind": "realization" },
+    { "id": "linucb-policy", "from": "linucb_policy", "to": "policy", "kind": "realization" }
+  ],
+  "cards": [
+    { "dot": "amber", "title": "Status: proposed", "items": ["No code yet; derived from gateway.md §2–3 and router.md §2, §6", "PolicyRouter and Policy names are proposed; the rest are spec names"] },
+    { "dot": "cyan", "title": "Also in the spec", "items": ["ArmClient: OpenAICompatibleClient, MockArmClient", "Policy: Thompson sampling, neural reward model (later)", "Packages: services/gateway, packages/sopi-router"] }
+  ]
+}

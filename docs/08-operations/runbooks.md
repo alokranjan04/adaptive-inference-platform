@@ -5,7 +5,8 @@
 | Status | Draft v0.1 (skeletons; each runbook is completed and drill-tested before its component goes to production) |
 | Owner | SRE Lead |
 | Format | Symptoms · Impact · Diagnose · Mitigate · Escalate · Verify · Follow-up |
-| Last updated | 2026-12-05 |
+| Last updated | 2026-12-06 |
+| Current deployment | Local laptop (ADR-0016). RB-01..RB-17 apply locally where the component exists (RB-07 XID handling and region steps do not). RB-L01..RB-L08 below cover laptop operations. |
 
 ## Incident management summary
 
@@ -79,3 +80,41 @@ Roles: Incident Commander, Ops lead, Comms lead, Scribe. Postmortem (blameless, 
 
 ## RB-17 Security signals (auth spikes, audit chain)
 - Auth spike: identify key/IP; rate-limit or revoke key; check for credential stuffing. Audit chain break: SEV-1; preserve evidence; compare with anchored hashes in WORM storage; investigate DB access logs.
+
+---
+
+## Local operations runbooks (laptop, ADR-0016)
+
+## RB-L01 Start, stop and reset the stack
+- **Start:** start Docker Desktop (WSL2 backend) → `make up` (compose: Postgres, Redis, Redpanda, MinIO, MLflow, observability, services) → `make vllm-up` (GPU `slm`) → `ollama serve` (if not running) → optionally `make kind-up` for Kubernetes tests.
+- **Stop:** `make down`, `make vllm-down`; `make kind-down` deletes the kind cluster.
+- **Reset data:** `make reset` drops local volumes (Postgres, Redis, MinIO, Delta) after confirmation. Golden sets are restored from the `golden-sets` bucket seed.
+- **Verify:** `make smoke` runs TC-GW-001/002 against the local gateway.
+
+## RB-L02 vLLM out of GPU memory (OOM at start or under load)
+- **Symptoms:** container exits with CUDA OOM; ALR-LOC-01; preemptions climbing.
+- **Diagnose:** `nvidia-smi` on Windows for other GPU consumers (browsers, Teams, video tools use ~1.5 GB); check `--gpu-memory-utilization`, `--max-model-len`, `--max-num-seqs`, `--max-loras`.
+- **Mitigate:** close GPU-heavy apps; lower `--gpu-memory-utilization` by 0.05 steps; reduce `--max-model-len` to 4096; reduce `--max-loras`; switch to the AWQ variant. Make sure profile B (7B) and the `slm` container are not both running.
+- **Verify:** container healthy; synthetic generation passes readiness.
+
+## RB-L03 WSL2 or Docker Desktop memory pressure
+- **Symptoms:** containers killed, Windows sluggish, ALR-LOC-03.
+- **Mitigate:** set `.wslconfig` (`memory=20GB`, `processors=16`, `swap=8GB`) and `wsl --shutdown`; stop the kind cluster when not needed; stop the Ollama 7B model (`ollama stop`) when the `mid` arm is not in use.
+
+## RB-L04 GPU thermal throttling
+- **Symptoms:** ITL jumps mid-benchmark; ALR-LOC-02.
+- **Mitigate:** AC power, performance mode in PredatorSense, raise fan profile, laptop on a stand; invalidate the benchmark run and repeat.
+
+## RB-L05 Docker Desktop not running or GPU not visible in containers
+- **Diagnose:** `docker version` shows no server → start Docker Desktop. GPU check: `docker run --rm --gpus all nvidia/cuda:12.6.0-base-ubuntu24.04 nvidia-smi`.
+- **Mitigate:** update the NVIDIA Windows driver (WSL uses it directly; do not install a Linux driver inside WSL); enable "Use the WSL 2 based engine"; `wsl --update`.
+
+## RB-L06 Disk space low
+- Model cache (Hugging Face inside WSL, Ollama on Windows), Delta tables in MinIO and Prometheus data are the main consumers. Prune old model revisions, `docker system prune` (after confirmation), shorten Prometheus retention, run Delta VACUUM.
+
+## RB-L07 Ollama arm unavailable or slow
+- **Diagnose:** `ollama ps`, `ollama list`; CPU saturation from other workloads.
+- **Mitigate:** the router's breaker sends `mid` traffic to the next arm automatically. Restart Ollama; pre-load the model (`ollama run qwen2.5:7b-instruct-q4_K_M ""`) before tests; set `OLLAMA_KEEP_ALIVE` so the model does not unload between tests.
+
+## RB-L08 kind cluster broken
+- `kind delete cluster --name sopi && make kind-up`. Helm releases and KEDA/Kueue are reinstalled by the script; stateful services live in compose, so no data is lost.

@@ -1,6 +1,7 @@
 # ADR-0003: Model topology — 8B + multi-LoRA, 70B mid, frontier fallback
 
 - **Status:** Accepted · **Date:** 2026-12-05
+- **Amended by:** [ADR-0016](0016-local-only-deployment-target.md) — for the current build this applies to the production target only; the laptop deployment is described in the [local deployment profile](../../11-delivery/local-deployment-profile.md).
 
 ## Context
 70–80% of enterprise traffic is short, structured and repetitive. One base model with task adapters is cheap to train and swap.

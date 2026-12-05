@@ -3,7 +3,7 @@
 | Field | Value |
 |-------|-------|
 | Product | Self-Optimizing LLM Inference Platform (`sopi`) |
-| Document version | 0.1 (Draft) |
+| Document version | 0.2 (Draft) — local-only build target added (ADR-0016) |
 | Owner | Alok Ranjan |
 | Reviewers | Platform Eng Lead, ML Lead, Security Lead, FinOps, SRE Lead (see [Governance](../10-governance/governance.md)) |
 | Last updated | 2026-12-05 |
@@ -101,10 +101,11 @@ Enterprises that standardise on one frontier API pay frontier prices for every r
 
 ### 6.3 Assumptions
 
-- A-1: Azure subscription with GPU quota for ND H100 v5 and an A100/L40S-class SKU in two regions.
+- A-1: *(Production target only.)* Azure subscription with GPU quota for ND H100 v5 and an A100/L40S-class SKU in two regions. Not needed for the current build (A-6).
 - A-2: Frontier API access via Azure OpenAI (and optionally another provider) with contract rates.
 - A-3: Open-weight base model family with permissive licence, GQA, available at ~8B and ~70B.
 - A-4: Tenants accept a default `max_tokens` per task.
+- A-6: **The build runs entirely on the owner's laptop at zero cloud cost** (ADR-0016, [local deployment profile](../11-delivery/local-deployment-profile.md)): RTX 4060 8 GB, 32 GB RAM. Model arms are scaled down (Qwen2.5-1.5B `slm`, Qwen2.5-7B Q4 `mid` on CPU, MockArm `frontier`). Requirements whose verification needs cloud scale (NFR-REL-001, NFR-SCAL-002, H100-specific FR-SRV-003/004) are verified by configuration validation and local simulation, and marked as such in the traceability matrix.
 - A-5: Traffic volume is high enough that GPUs stay busy (see break-even in the [cost model](cost-model.md)); below it, the platform runs as gateway + cache + router over APIs.
 
 ### 6.4 Constraints
@@ -270,7 +271,7 @@ Priority: **M** = must (v1), **S** = should, **C** = could. Phase = roadmap phas
 |----|----------|-------------|
 | NFR-SCAL-001 | Scalability | Sustain 2× modelled peak-to-average with no SLO breach after warm-up; gateway scales horizontally (stateless). |
 | NFR-SCAL-002 | Scalability | Support ≥ 200 tenants, ≥ 64 hot LoRA adapters per SLM replica set, ≥ 5,000 concurrent streams per region. |
-| NFR-REL-001 | Reliability | Two-region active-active; loss of one region keeps ≥ 99% of interactive requests succeeding (frontier burst). |
+| NFR-REL-001 | Reliability | Two-region active-active; loss of one region keeps ≥ 99% of interactive requests succeeding (frontier burst). *Local build: verified by a two-stack failover simulation (ADR-0016).* |
 | NFR-REL-002 | Reliability | RTO 15 min, RPO 5 min for control-plane DB; RPO 1 h for lakehouse. |
 | NFR-SEC-001 | Security | All traffic TLS 1.2+; private endpoints for all PaaS; no public data-plane endpoints except Front Door. |
 | NFR-SEC-002 | Security | Encryption at rest with customer-managed keys (Key Vault) for Blob, PostgreSQL and lakehouse. |
@@ -284,7 +285,7 @@ Priority: **M** = must (v1), **S** = should, **C** = could. Phase = roadmap phas
 | NFR-CMP-001 | Compatibility | OpenAI Python and Node SDKs work unmodified (contract test suite). |
 | NFR-COST-001 | Cost | Platform overhead (non-GPU) ≤ $25k/month at 100B tokens/month (MODELLED). |
 | NFR-AUD-001 | Auditability | Audit log is append-only, hash-chained and retained 7 years. |
-| NFR-PORT-001 | Portability | The full stack MUST run locally (docker compose / kind) with CPU or one consumer GPU and mock frontier arms. |
+| NFR-PORT-001 | Portability | The full stack MUST run locally (docker compose / kind) with CPU or one consumer GPU and mock frontier arms. *This is the primary deployment for the build (ADR-0016).* |
 
 ## 9. Release plan (summary)
 

@@ -107,3 +107,21 @@ Weights default to `w_in = 1`, `w_out = 4` (decode is more expensive per token t
 - `X-Sopi-Cost-Usd` response header = online estimate.
 - Daily `usage_daily` aggregates use settled costs.
 - Every chart and report MUST label figures as `direct`, `allocated` or `MODELLED`.
+
+## 7. Cost of the current build (local-only, ADR-0016)
+
+| Item | Cost |
+|------|------|
+| Cloud infrastructure | **$0** — nothing deployed to Azure. The subscription keeps a `sopi-monthly-50` budget alert as a safety net. |
+| Frontier arm | $0 with the MockArm "frontier" profile; real API spend only if the owner adds a key (then priced through the price book like production) |
+| Self-hosted arms | Laptop hardware; no allocation |
+
+Labels used from now on:
+
+| Label | Meaning |
+|-------|---------|
+| `MODELLED` | Derived from the assumptions in §3 (all business-case numbers) |
+| `LOCAL-MEASURED (RTX 4060)` | Measured on the laptop. Valid for **relative** effects (prefix-cache gain, LoRA count, router savings vs static rules, cache hit rates on synthetic traffic). Not valid as H100 throughput or cost evidence. |
+| `MEASURED` | Measured on production-class hardware. None yet. |
+
+The runtime cost specification (§6) is implemented unchanged. Locally, the price book holds the **production** prices (frontier contract placeholders, H100 node rates) so that `X-Sopi-Cost-Usd`, savings dashboards and the router reward behave as they would in production, labelled `MODELLED`.

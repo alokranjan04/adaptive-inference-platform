@@ -19,3 +19,4 @@ ADRs follow the [template](../../10-governance/templates/adr-template.md) (Micha
 | [0013](0013-regions-active-active.md) | Two regions active-active | Accepted | 2026-12-05 |
 | [0014](0014-no-pd-disaggregation-day-one.md) | No prefill/decode disaggregation on day one | Accepted | 2026-12-05 |
 | [0015](0015-event-bus-event-hubs.md) | Event Hubs (Kafka API) as the event bus | Proposed | 2026-12-05 |
+| [0016](0016-local-only-deployment-target.md) | Local-only, zero-cost deployment target for the build | Accepted | 2026-12-06 |

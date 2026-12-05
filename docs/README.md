@@ -2,11 +2,13 @@
 
 **Codename:** `sopi` (Self-Optimizing Platform for Inference)
 **Owner:** Alok Ranjan (Product + Tech Lead)
-**Status:** Draft v0.1 for review
+**Status:** Draft v0.2 for review (local-only build target added 2026-12-06)
 **Last updated:** 2026-12-05
 **Source design:** [Self-Optimizing LLM Inference Platform on Azure AKS + vLLM](https://claude.ai/artifact/BF3gLG2z9qEvxN9m14fqJQ) (design doc, 2026-12-03)
 
 This folder is the single source of truth for the platform. We build it **spec-first**: no code merges unless it implements, tests or changes a numbered requirement in these documents. When code and spec disagree, the spec wins until a change request updates it.
+
+> **Deployment target.** The build runs **only on the owner's laptop at zero cloud cost** ([ADR-0016](02-architecture/adr/0016-local-only-deployment-target.md), [local deployment profile](11-delivery/local-deployment-profile.md)). Azure content in these docs is the documented future production target: IaC is written and validated, never applied.
 
 > **Numbers policy.** Every cost, savings, throughput and hit-rate figure in this set is **MODELLED** unless it carries a benchmark ID (`BM-n`) and a run date. Do not quote a modelled figure as measured. See [Cost model](01-product/cost-model.md).
 
@@ -20,6 +22,7 @@ This folder is the single source of truth for the platform. We build it **spec-f
 | 01 | Product | [Cost model](01-product/cost-model.md) | Modelled economics, assumptions, sensitivity, break-even |
 | 01 | Product | [Traceability matrix](01-product/traceability-matrix.md) | Requirement → design → test → eval → metric |
 | 02 | Architecture | [Architecture](02-architecture/architecture.md) | C4 context/container/component, request + learning paths, deployment |
+| 02 | Architecture | [C4 diagrams](02-architecture/c4/README.md) | Interactive C1–C4 diagrams (context, containers, gateway components, code) |
 | 02 | Architecture | [ADRs](02-architecture/adr/README.md) | Every significant decision, its alternatives and its revisit trigger |
 | 03 | Data | [Data model](03-data/data-model.md) | PostgreSQL control plane, Redis keyspace, lakehouse, Blob, MLflow, retention |
 | 03 | Data | [Event schemas](03-data/event-schemas.md) | Request, decision, feedback, judge, usage events (versioned) |
@@ -39,6 +42,7 @@ This folder is the single source of truth for the platform. We build it **spec-f
 | 10 | Governance | [Governance framework](10-governance/governance.md) | Roles/RACI, decision rights, change control, model risk management, compliance mapping |
 | 10 | Governance | [Templates](10-governance/templates/) | ADR, model card, eval report, change request, postmortem, data sheet |
 | 11 | Delivery | [Build plan](11-delivery/build-plan.md) | Phases, milestones, repo layout, tech stack, Definition of Done |
+| 11 | Delivery | [Local deployment profile](11-delivery/local-deployment-profile.md) | Zero-cost laptop setup: what runs where, arm mapping, VRAM budget, fidelity vs production |
 | -- | Reference | [Glossary](glossary.md) | Terms and abbreviations |
 
 ## 2. How spec-driven development works here

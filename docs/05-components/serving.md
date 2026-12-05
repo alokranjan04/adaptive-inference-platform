@@ -2,6 +2,8 @@
 
 **Status:** Draft v0.1 · **Phase:** 2 · **Requirements:** FR-SRV-001..007, FR-SCL-004 · **ADRs:** 0001, 0003, 0006, 0014
 
+> **Current build (ADR-0016):** the laptop runs `slm` = Qwen2.5-1.5B-Instruct + LoRA on vLLM (RTX 4060), `mid` = Qwen2.5-7B Q4 on Ollama (CPU), `frontier` = MockArm. The table below is the production target; its Helm values are validated, not deployed. See the [local deployment profile](../11-delivery/local-deployment-profile.md#2-arm-mapping-laptop--production).
+
 ## 1. Model fleet
 
 | Arm | Base | Hardware | Parallelism | Precision | Key flags |

@@ -9,6 +9,8 @@
 
 Diagrams use Mermaid (renders in GitHub and VS Code). The C4 levels follow Simon Brown's model: context, container, component, deployment.
 
+**Interactive C4 diagrams** (Archify, standalone HTML with pan/zoom, dark/light themes and SVG/PNG export; open in a browser): [C1 context](c4/c1-context.html) · [C2 containers](c4/c2-containers.html) · [C3 gateway components](c4/c3-gateway-components.html) · [C4 code](c4/c4-code.html). Their JSON sources are in [c4/src/](c4/src/); see [c4/README.md](c4/README.md) to regenerate. When this document and a diagram disagree, this document wins; update the JSON source in the same PR.
+
 ---
 
 ## 1. Architectural drivers
@@ -35,6 +37,8 @@ When two conflict, the higher one wins; record the trade-off in an ADR.
 
 ## 3. System context (C4 level 1)
 
+Interactive version: [c4/c1-context.html](c4/c1-context.html).
+
 ```mermaid
 flowchart LR
   dev[App developer / service<br/>OpenAI SDK]
@@ -55,6 +59,8 @@ flowchart LR
 ```
 
 ## 4. Containers (C4 level 2)
+
+Interactive version: [c4/c2-containers.html](c4/c2-containers.html).
 
 ```mermaid
 flowchart TB
@@ -130,6 +136,31 @@ flowchart TB
 | Judge worker | Sample traffic, score with cross-family judge, write labels | Python worker | Event lag | Lakehouse |
 | Eval runner | Golden-set evals for candidates; gate decisions | Python CLI in CI + scheduled job | Jobs | MLflow + Blob |
 | Training | SFT/DPO/GRPO | Azure ML jobs (TRL, PEFT) | Jobs | ADLS, MLflow |
+
+### 4.2 Gateway components (C4 level 3)
+
+Interactive version: [c4/c3-gateway-components.html](c4/c3-gateway-components.html).
+
+The gateway is the only container with enough internal structure to need a component view. Its components are the 16 ordered pipeline stages from the [gateway spec §2](../05-components/gateway.md#2-internal-pipeline), grouped where stages share a package or dependency:
+
+| Component | Stages | Package | External dependency |
+|-----------|--------|---------|---------------------|
+| Ingress + Auth | 1–3 `Ingress`, `Authenticate`, `ResolveTask` | `services/gateway` | PostgreSQL (via config cache), Entra JWKS |
+| Budget + RateLimit | 4–5 | `services/gateway` | Redis `budget:*`, `rl:*`, `cc:*` |
+| InboundGuard | 6 | `sopi-guardrails` | Content Safety (local fallback), Presidio in-process |
+| Exact + semantic cache | 7–9 `ExactCache`, `Embed`, `SemanticCache` | `sopi-cache` | Redis `xc:*`, `idx:sc`; Embedder |
+| Route | 10 | `sopi-router` (in-process, ADR-0005) | Policy artefacts from the registry (hot-swapped) |
+| Admit | 11 | `services/gateway` | Free KV tokens from the endpoint picker |
+| Dispatch + Cascade | 12, 14 | `services/gateway` (`ArmClient`s) | Endpoint picker → vLLM; frontier APIs |
+| OutboundGuard | 13 | `sopi-guardrails` | Content Safety |
+| Respond | 15 | `services/gateway` | – |
+| Finalize | 16 (shielded, after response) | `services/gateway`, `sopi-cost` | Event Hubs, Redis (cache writes, limiter reconcile) |
+
+### 4.3 Code (C4 level 4)
+
+Interactive version: [c4/c4-code.html](c4/c4-code.html).
+
+No code exists yet, so this level shows the **proposed** type structure for the hot path, taken from the interfaces in the [gateway spec §2–3](../05-components/gateway.md#3-interfaces) and [router spec §2, §6](../05-components/router.md#2-interface): `Stage` / `RequestContext`, the `Router` protocol with `RoutingContext` and `RoutingDecision`, the `ArmClient` protocol and its implementations, and the static and LinUCB policies. `PolicyRouter` and `Policy` are proposed names not yet fixed by the spec. Regenerate this diagram from the code once `services/gateway` and `packages/sopi-router` exist.
 
 ## 5. Request path (online)
 
@@ -215,7 +246,9 @@ flowchart LR
   cn -- SLO burn / quality drop --> rb[Auto-rollback]
 ```
 
-## 7. Deployment view (Azure)
+## 7. Deployment view (Azure — future target)
+
+> The current build deploys only to the laptop ([ADR-0016](adr/0016-local-only-deployment-target.md)); see the [local deployment profile](../11-delivery/local-deployment-profile.md) for what runs where. This section is the production target. Its IaC is written and validated in CI, not applied.
 
 ```mermaid
 flowchart TB
@@ -260,11 +293,11 @@ flowchart TB
 
 | Env | Purpose | Infra | Models | Data |
 |-----|---------|-------|--------|------|
-| `local` | Developer loop | docker compose (gateway, Postgres, Redis Stack, Redpanda, MinIO, Jaeger, Prometheus, Grafana) + Ollama or vLLM-CPU | Small open model (e.g. 0.5B–3B) + mock frontier | Synthetic |
+| `local` (**only deployed env**, ADR-0016) | Development, integration, benchmarks | Laptop: docker compose (Postgres, Redis Stack, Redpanda, MinIO, MLflow, OTel, Prometheus, Grafana, Jaeger) + kind (KEDA, Kueue, EPP) + vLLM on RTX 4060 + Ollama on CPU | Qwen2.5-1.5B + LoRA (slm), Qwen2.5-7B Q4 (mid), MockArm (frontier) | Synthetic |
 | `ci` | Automated tests | kind cluster + testcontainers | Tiny model + mocks | Synthetic + golden fixtures |
-| `dev` | Integration on Azure | 1 region, small AKS, 1 GPU node (spot) | 8B SLM | Synthetic + opted-in samples |
-| `staging` | Pre-prod, load and chaos | 1 region, production-shaped | 8B + 70B | Replayed redacted traces |
-| `prod` | Production | 2 regions active-active | Full fleet | Live |
+| `dev` | Integration on Azure — *specified, not deployed* | 1 region, small AKS, 1 GPU node (spot) | 8B SLM | Synthetic + opted-in samples |
+| `staging` | Pre-prod, load and chaos — *specified, not deployed* | 1 region, production-shaped | 8B + 70B | Replayed redacted traces |
+| `prod` | Production — *specified, not deployed* | 2 regions active-active | Full fleet | Live |
 
 Every component reads its dependencies from configuration; switching from local substitutes to Azure services is configuration only (no code branches by environment).
 

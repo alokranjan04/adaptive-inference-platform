@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "sopi — C1 System Context",
+    "output": "docs/02-architecture/c4/c1-context.html",
+    "quality_profile": "showcase",
+    "locale": "en"
+  },
+  "components": [
+    { "id": "dev", "type": "external", "icon": "person", "label": "App developer / service", "sublabel": "OpenAI SDK, batch jobs", "pos": [40, 235], "size": [180, 70] },
+    { "id": "admin", "type": "external", "icon": "person", "label": "Tenant admin", "sublabel": "keys, budgets, policies", "pos": [330, 30], "size": [180, 60] },
+    { "id": "sre", "type": "external", "icon": "person", "label": "SRE / ML engineer", "sublabel": "Grafana, MLflow, CLI", "pos": [330, 470], "size": [180, 60] },
+    { "id": "sopi", "type": "backend", "label": "sopi platform", "sublabel": "OpenAI-compatible inference on AKS + vLLM", "tag": "router · cache · learning loop", "pos": [320, 150], "size": [200, 240] },
+    { "id": "aoai", "type": "external", "label": "Azure OpenAI + frontier APIs", "sublabel": "fallback / hardest requests", "pos": [790, 152], "size": [220, 52] },
+    { "id": "entra", "type": "security", "label": "Microsoft Entra ID", "sublabel": "OIDC, workload identity", "pos": [790, 214], "size": [220, 52] },
+    { "id": "safety", "type": "security", "label": "Azure AI Content Safety", "sublabel": "guardrail APIs", "pos": [790, 276], "size": [220, 52] },
+    { "id": "hf", "type": "external", "label": "Model sources", "sublabel": "Hugging Face mirror", "pos": [790, 338], "size": [220, 52] }
+  ],
+  "connections": [
+    { "id": "dev-sopi", "from": "dev", "to": "sopi", "label": "/v1/* HTTPS", "variant": "emphasis" },
+    { "id": "admin-sopi", "from": "admin", "to": "sopi", "label": "/admin/v1/*" },
+    { "id": "sre-sopi", "from": "sre", "to": "sopi", "label": "dashboards, registry, CLI" },
+    { "id": "sopi-aoai", "from": "sopi", "to": "aoai", "label": "chat completions" },
+    { "id": "sopi-entra", "from": "sopi", "to": "entra", "label": "token validation", "variant": "security" },
+    { "id": "sopi-safety", "from": "sopi", "to": "safety", "label": "Prompt Shields, filters", "variant": "security" },
+    { "id": "sopi-hf", "from": "sopi", "to": "hf", "label": "approved weights intake", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "Who uses it", "items": ["P1 developers: drop-in /v1/* (base URL + key change)", "P2 tenant admins: quotas, budgets, λ, opt-in", "P3/P4 SRE + ML: dashboards, rollouts, evals", "P7 batch owners: /v1/files, /v1/batches (24 h)"] },
+    { "dot": "emerald", "title": "What it promises (MODELLED)", "items": ["≥ 50% lower cost per resolved request", "Judge win-rate ≥ 48% vs frontier", "p95 TTFT ≤ 800 ms interactive", "Bad model ≤ 5% traffic before rollback"] },
+    { "dot": "rose", "title": "Trust", "items": ["PII redacted before any persistence", "External arms get masked text by default", "Source: architecture.md §3, PRD §3–4"] }
+  ]
+}
