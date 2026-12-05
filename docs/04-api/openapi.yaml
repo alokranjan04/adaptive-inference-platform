@@ -1,0 +1,1002 @@
+openapi: 3.1.0
+info:
+  title: sopi — Self-Optimizing LLM Inference Platform API
+  version: 0.1.0
+  description: |
+    OpenAI-compatible data plane (/v1) plus extensions, and the admin API (/admin/v1).
+    Behaviour is specified in docs/04-api/api-spec.md. Status: Draft (2026-12-05).
+    Shapes for OpenAI-compatible bodies list the fields sopi reads or adds; unknown
+    fields are passed through to arms that support them (additionalProperties: true).
+servers:
+  - url: http://localhost:8080
+    description: local data plane
+  - url: http://localhost:8081
+    description: local admin
+security:
+  - bearerAuth: []
+tags:
+  - name: inference
+  - name: files-batches
+  - name: feedback
+  - name: admin-tenants
+  - name: admin-routing
+  - name: admin-releases
+  - name: admin-usage-audit
+
+paths:
+  /v1/chat/completions:
+    post:
+      tags: [inference]
+      operationId: createChatCompletion
+      parameters:
+        - $ref: '#/components/parameters/XSopiTask'
+        - $ref: '#/components/parameters/XRequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChatCompletionRequest' }
+      responses:
+        '200':
+          description: Completion (JSON) or SSE stream when stream=true
+          headers:
+            X-Request-Id: { $ref: '#/components/headers/XRequestId' }
+            X-Sopi-Arm: { $ref: '#/components/headers/XSopiArm' }
+            X-Sopi-Model-Version: { $ref: '#/components/headers/XSopiModelVersion' }
+            X-Sopi-Cache: { $ref: '#/components/headers/XSopiCache' }
+            X-Sopi-Cost-Usd: { $ref: '#/components/headers/XSopiCostUsd' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatCompletion' }
+            text/event-stream:
+              schema:
+                type: string
+                description: 'SSE frames "data: <ChatCompletionChunk JSON>" terminated by "data: [DONE]"'
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '403': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+        '413': { $ref: '#/components/responses/Error' }
+        '422': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '500': { $ref: '#/components/responses/Error' }
+        '502': { $ref: '#/components/responses/Error' }
+        '503': { $ref: '#/components/responses/RateLimited' }
+        '504': { $ref: '#/components/responses/Error' }
+
+  /v1/embeddings:
+    post:
+      tags: [inference]
+      operationId: createEmbedding
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EmbeddingRequest' }
+      responses:
+        '200':
+          description: Embeddings
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EmbeddingResponse' }
+        '400': { $ref: '#/components/responses/Error' }
+        '401': { $ref: '#/components/responses/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /v1/models:
+    get:
+      tags: [inference]
+      operationId: listModels
+      responses:
+        '200':
+          description: Models visible to the tenant
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [object, data]
+                properties:
+                  object: { const: list }
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Model' }
+
+  /v1/models/{model}:
+    get:
+      tags: [inference]
+      operationId: retrieveModel
+      parameters:
+        - { name: model, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Model
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Model' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /v1/feedback:
+    post:
+      tags: [feedback]
+      operationId: createFeedback
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FeedbackRequest' }
+      responses:
+        '202':
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, pattern: '^fb_' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /v1/files:
+    post:
+      tags: [files-batches]
+      operationId: createFile
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, purpose]
+              properties:
+                file: { type: string, contentMediaType: application/octet-stream }
+                purpose: { type: string, enum: [batch] }
+      responses:
+        '200':
+          description: File object
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileObject' }
+        '413': { $ref: '#/components/responses/Error' }
+    get:
+      tags: [files-batches]
+      operationId: listFiles
+      responses:
+        '200':
+          description: Files
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object: { const: list }
+                  data: { type: array, items: { $ref: '#/components/schemas/FileObject' } }
+
+  /v1/files/{file_id}:
+    parameters:
+      - { name: file_id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [files-batches]
+      operationId: retrieveFile
+      responses:
+        '200':
+          description: File
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileObject' }
+        '404': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [files-batches]
+      operationId: deleteFile
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  object: { const: file }
+                  deleted: { type: boolean }
+
+  /v1/files/{file_id}/content:
+    get:
+      tags: [files-batches]
+      operationId: downloadFile
+      parameters:
+        - { name: file_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: JSONL content
+          content:
+            application/jsonl:
+              schema: { type: string }
+
+  /v1/batches:
+    post:
+      tags: [files-batches]
+      operationId: createBatch
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [input_file_id, endpoint, completion_window]
+              properties:
+                input_file_id: { type: string }
+                endpoint: { type: string, enum: ['/v1/chat/completions', '/v1/embeddings'] }
+                completion_window: { type: string, enum: ['24h'] }
+                metadata: { type: object, additionalProperties: { type: string } }
+      responses:
+        '200':
+          description: Batch
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Batch' }
+        '400': { $ref: '#/components/responses/Error' }
+    get:
+      tags: [files-batches]
+      operationId: listBatches
+      parameters:
+        - { name: after, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        '200':
+          description: Batches
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  object: { const: list }
+                  data: { type: array, items: { $ref: '#/components/schemas/Batch' } }
+                  has_more: { type: boolean }
+
+  /v1/batches/{batch_id}:
+    get:
+      tags: [files-batches]
+      operationId: retrieveBatch
+      parameters:
+        - { name: batch_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Batch
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Batch' }
+        '404': { $ref: '#/components/responses/Error' }
+
+  /v1/batches/{batch_id}/cancel:
+    post:
+      tags: [files-batches]
+      operationId: cancelBatch
+      parameters:
+        - { name: batch_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Batch (cancelling)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Batch' }
+
+  # ------------------------------------------------------------------ admin
+  /admin/v1/tenants:
+    get:
+      tags: [admin-tenants]
+      operationId: listTenants
+      responses:
+        '200':
+          description: Tenants
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Tenant' } }
+    post:
+      tags: [admin-tenants]
+      operationId: createTenant
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TenantCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tenant' }
+        '409': { $ref: '#/components/responses/Error' }
+
+  /admin/v1/tenants/{tenant_id}:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [admin-tenants]
+      operationId: getTenant
+      responses:
+        '200':
+          description: Tenant
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tenant' }
+        '404': { $ref: '#/components/responses/Error' }
+    patch:
+      tags: [admin-tenants]
+      operationId: updateTenant
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/merge-patch+json:
+            schema: { $ref: '#/components/schemas/TenantPatch' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tenant' }
+        '412': { $ref: '#/components/responses/Error' }
+    delete:
+      tags: [admin-tenants]
+      operationId: deleteTenant
+      responses:
+        '202': { description: Deletion scheduled }
+
+  /admin/v1/tenants/{tenant_id}/keys:
+    parameters: [ { $ref: '#/components/parameters/TenantId' } ]
+    get:
+      tags: [admin-tenants]
+      operationId: listKeys
+      responses:
+        '200':
+          description: Keys (no secrets)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/ApiKey' } }
+    post:
+      tags: [admin-tenants]
+      operationId: createKey
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, maxLength: 100 }
+                scopes:
+                  type: array
+                  items: { type: string, enum: [inference, batch, feedback, 'admin:read', 'admin:write'] }
+                expires_at: { type: string, format: date-time }
+                rpm_limit: { type: integer, minimum: 1 }
+                tpm_limit: { type: integer, minimum: 1 }
+      responses:
+        '201':
+          description: Created; secret returned once
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ApiKey'
+                  - type: object
+                    required: [secret]
+                    properties:
+                      secret: { type: string, pattern: '^sk-sopi-' }
+
+  /admin/v1/tenants/{tenant_id}/keys/{key_id}:
+    delete:
+      tags: [admin-tenants]
+      operationId: revokeKey
+      parameters:
+        - $ref: '#/components/parameters/TenantId'
+        - { name: key_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Revoked }
+
+  /admin/v1/tenants/{tenant_id}/tasks:
+    parameters: [ { $ref: '#/components/parameters/TenantId' } ]
+    get:
+      tags: [admin-tenants]
+      operationId: listTasks
+      responses:
+        '200':
+          description: Tasks
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Task' } }
+    post:
+      tags: [admin-tenants]
+      operationId: createTask
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Task' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Task' }
+
+  /admin/v1/routing/pins:
+    get:
+      tags: [admin-routing]
+      operationId: listPins
+      responses:
+        '200':
+          description: Pins
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/RoutingPin' } }
+    post:
+      tags: [admin-routing]
+      operationId: createPin
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoutingPin' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RoutingPin' }
+
+  /admin/v1/releases:
+    post:
+      tags: [admin-releases]
+      operationId: createRelease
+      parameters: [ { $ref: '#/components/parameters/IdempotencyKey' } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [artefact_id, scope]
+              properties:
+                artefact_id: { type: string, format: uuid }
+                scope:
+                  type: object
+                  properties:
+                    tenant_id: { type: string, format: uuid }
+                    task_family: { type: string }
+                    workload: { type: string }
+                plan: { $ref: '#/components/schemas/ReleasePlan' }
+                change_request: { type: string, pattern: '^CR-[0-9]{4}$' }
+      responses:
+        '201':
+          description: Release created (pending)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+        '409':
+          description: Candidate lacks passing eval runs or a promotion freeze is active
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /admin/v1/releases/{release_id}:rollback:
+    post:
+      tags: [admin-releases]
+      operationId: rollbackRelease
+      parameters:
+        - { name: release_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string }
+      responses:
+        '200':
+          description: Rolled back
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Release' }
+
+  /admin/v1/usage:
+    get:
+      tags: [admin-usage-audit]
+      operationId: getUsage
+      parameters:
+        - { name: tenant_id, in: query, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: group_by, in: query, schema: { type: string, enum: [day, task, arm, region, tier] } }
+      responses:
+        '200':
+          description: Usage rows
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/UsageRow' } }
+
+  /admin/v1/audit/model-usage:
+    get:
+      tags: [admin-usage-audit]
+      operationId: getModelUsageAudit
+      parameters:
+        - { name: tenant_id, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date-time } }
+      responses:
+        '200':
+          description: Model versions that processed the tenant's data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        artefact: { type: string }
+                        first_seen: { type: string, format: date-time }
+                        last_seen: { type: string, format: date-time }
+                        requests: { type: integer }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: API key (sk-sopi-…) or Entra ID access token
+
+  parameters:
+    XSopiTask:
+      name: X-Sopi-Task
+      in: header
+      schema: { type: string, pattern: '^[a-z0-9_.-]{1,64}$' }
+    XRequestId:
+      name: X-Request-Id
+      in: header
+      schema: { type: string, maxLength: 64 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      schema: { type: string, maxLength: 255 }
+    IfMatch:
+      name: If-Match
+      in: header
+      schema: { type: string }
+    TenantId:
+      name: tenant_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  headers:
+    XRequestId: { schema: { type: string } }
+    XSopiArm: { schema: { type: string } }
+    XSopiModelVersion: { schema: { type: string } }
+    XSopiCache:
+      schema: { type: string, enum: [hit-exact, hit-semantic, miss, bypass, ineligible] }
+    XSopiCostUsd: { schema: { type: string, pattern: '^[0-9]+\.[0-9]+$' } }
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    RateLimited:
+      description: Rate limited or capacity exceeded
+      headers:
+        Retry-After: { schema: { type: integer } }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [message, type, code]
+          properties:
+            message: { type: string }
+            type:
+              type: string
+              enum: [invalid_request_error, authentication_error, permission_error, rate_limit_error, api_error]
+            param: { type: [string, 'null'] }
+            code:
+              type: string
+              enum:
+                - invalid_request
+                - context_length_exceeded
+                - unknown_task
+                - guardrail_blocked
+                - invalid_api_key
+                - insufficient_scope
+                - tenant_suspended
+                - model_not_found
+                - not_found
+                - idempotency_conflict
+                - version_mismatch
+                - payload_too_large
+                - schema_validation_failed
+                - rate_limit_exceeded
+                - budget_exceeded
+                - internal_error
+                - upstream_error
+                - capacity_exceeded
+                - output_blocked
+                - upstream_timeout
+
+    ChatMessage:
+      type: object
+      required: [role]
+      additionalProperties: true
+      properties:
+        role: { type: string, enum: [system, developer, user, assistant, tool] }
+        content:
+          oneOf:
+            - type: string
+            - type: array
+              items: { type: object, additionalProperties: true }
+            - type: 'null'
+        name: { type: string }
+        tool_call_id: { type: string }
+        tool_calls: { type: array, items: { type: object, additionalProperties: true } }
+
+    ChatCompletionRequest:
+      type: object
+      required: [model, messages]
+      additionalProperties: true
+      properties:
+        model:
+          type: string
+          description: auto | auto-fast | auto-quality | concrete arm id
+        messages:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/ChatMessage' }
+        max_tokens: { type: integer, minimum: 1 }
+        max_completion_tokens: { type: integer, minimum: 1 }
+        temperature: { type: number, minimum: 0, maximum: 2 }
+        top_p: { type: number, minimum: 0, maximum: 1 }
+        n: { type: integer, minimum: 1, maximum: 8, default: 1 }
+        stop:
+          oneOf:
+            - type: string
+            - type: array
+              items: { type: string }
+              maxItems: 4
+        seed: { type: integer }
+        stream: { type: boolean, default: false }
+        stream_options:
+          type: object
+          properties:
+            include_usage: { type: boolean }
+        response_format:
+          type: object
+          required: [type]
+          properties:
+            type: { type: string, enum: [text, json_object, json_schema] }
+            json_schema:
+              type: object
+              properties:
+                name: { type: string }
+                schema: { type: object }
+                strict: { type: boolean }
+        tools: { type: array, items: { type: object, additionalProperties: true } }
+        tool_choice: {}
+        user: { type: string }
+        metadata:
+          type: object
+          maxProperties: 16
+          additionalProperties: { type: string, maxLength: 512 }
+          properties:
+            task: { type: string }
+            session_id: { type: string, maxLength: 128 }
+            subject_id: { type: string, maxLength: 128 }
+            cache: { type: string, enum: [default, bypass, refresh] }
+            trace: { type: string, enum: [full] }
+
+    Usage:
+      type: object
+      required: [prompt_tokens, completion_tokens, total_tokens]
+      properties:
+        prompt_tokens: { type: integer }
+        completion_tokens: { type: integer }
+        total_tokens: { type: integer }
+        prompt_tokens_details:
+          type: object
+          properties:
+            cached_tokens: { type: integer }
+
+    ChatCompletion:
+      type: object
+      required: [id, object, created, model, choices]
+      additionalProperties: true
+      properties:
+        id: { type: string }
+        object: { const: chat.completion }
+        created: { type: integer }
+        model: { type: string, description: Concrete model version that answered }
+        choices:
+          type: array
+          items:
+            type: object
+            properties:
+              index: { type: integer }
+              message: { $ref: '#/components/schemas/ChatMessage' }
+              finish_reason: { type: [string, 'null'], enum: [stop, length, tool_calls, content_filter, null] }
+        usage: { $ref: '#/components/schemas/Usage' }
+        sopi:
+          type: object
+          description: Extension block (ignored by OpenAI SDKs)
+          properties:
+            arm: { type: string }
+            cache: { type: string }
+            cost_usd: { type: string }
+            cascade: { type: array, items: { type: string } }
+
+    EmbeddingRequest:
+      type: object
+      required: [model, input]
+      properties:
+        model: { type: string }
+        input:
+          oneOf:
+            - type: string
+            - type: array
+              items: { type: string }
+              maxItems: 2048
+        encoding_format: { type: string, enum: [float, base64] }
+        dimensions: { type: integer }
+
+    EmbeddingResponse:
+      type: object
+      required: [object, data, model, usage]
+      properties:
+        object: { const: list }
+        data:
+          type: array
+          items:
+            type: object
+            properties:
+              object: { const: embedding }
+              index: { type: integer }
+              embedding:
+                oneOf:
+                  - type: array
+                    items: { type: number }
+                  - type: string
+        model: { type: string }
+        usage:
+          type: object
+          properties:
+            prompt_tokens: { type: integer }
+            total_tokens: { type: integer }
+
+    Model:
+      type: object
+      required: [id, object, owned_by]
+      properties:
+        id: { type: string }
+        object: { const: model }
+        created: { type: integer }
+        owned_by: { type: string }
+        sopi:
+          type: object
+          properties:
+            kind: { type: string, enum: [virtual, slm, mid, frontier, embedding] }
+            max_context: { type: integer }
+            supports_tools: { type: boolean }
+            supports_json_schema: { type: boolean }
+
+    FeedbackRequest:
+      type: object
+      required: [request_id, signal, value]
+      properties:
+        request_id: { type: string }
+        signal: { type: string, enum: [thumbs, task_success, edit, retry, escalation, rating] }
+        value: { type: number }
+        comment: { type: string, maxLength: 2000 }
+
+    FileObject:
+      type: object
+      required: [id, object, bytes, created_at, filename, purpose]
+      properties:
+        id: { type: string }
+        object: { const: file }
+        bytes: { type: integer }
+        created_at: { type: integer }
+        filename: { type: string }
+        purpose: { type: string }
+        status: { type: string }
+
+    Batch:
+      type: object
+      required: [id, object, endpoint, input_file_id, completion_window, status, created_at]
+      properties:
+        id: { type: string }
+        object: { const: batch }
+        endpoint: { type: string }
+        input_file_id: { type: string }
+        output_file_id: { type: [string, 'null'] }
+        error_file_id: { type: [string, 'null'] }
+        completion_window: { type: string }
+        status:
+          type: string
+          enum: [validating, failed, in_progress, finalizing, completed, expired, cancelling, cancelled]
+        request_counts:
+          type: object
+          properties:
+            total: { type: integer }
+            completed: { type: integer }
+            failed: { type: integer }
+        created_at: { type: integer }
+        in_progress_at: { type: [integer, 'null'] }
+        completed_at: { type: [integer, 'null'] }
+        expires_at: { type: integer }
+        metadata: { type: [object, 'null'] }
+
+    TenantCreate:
+      type: object
+      required: [slug, display_name, data_region, owner_principal]
+      properties:
+        slug: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,62}$' }
+        display_name: { type: string }
+        data_region: { type: string }
+        owner_principal: { type: string }
+        regulated: { type: boolean, default: false }
+        training_opt_in: { type: boolean, default: false }
+        pii_mode: { type: string, enum: [pass_through, mask_external, mask_all, block], default: mask_external }
+        budget_mode: { type: string, enum: [hard, soft], default: hard }
+        monthly_budget_usd: { type: [number, 'null'] }
+
+    TenantPatch:
+      type: object
+      properties:
+        display_name: { type: string }
+        status: { type: string, enum: [active, suspended] }
+        regulated: { type: boolean }
+        training_opt_in: { type: boolean }
+        pii_mode: { type: string, enum: [pass_through, mask_external, mask_all, block] }
+        budget_mode: { type: string, enum: [hard, soft] }
+        monthly_budget_usd: { type: [number, 'null'] }
+        lambda_cost: { type: number, minimum: 0, maximum: 5 }
+        mu_latency: { type: number, minimum: 0, maximum: 5 }
+        exploration_cap: { type: number, minimum: 0, maximum: 0.05 }
+        raw_retention_days: { type: integer, minimum: 0, maximum: 30 }
+
+    Tenant:
+      allOf:
+        - $ref: '#/components/schemas/TenantCreate'
+        - type: object
+          required: [tenant_id, status, version]
+          properties:
+            tenant_id: { type: string, format: uuid }
+            status: { type: string, enum: [active, suspended, deleted] }
+            lambda_cost: { type: number }
+            mu_latency: { type: number }
+            exploration_cap: { type: number }
+            raw_retention_days: { type: integer }
+            version: { type: integer }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+
+    ApiKey:
+      type: object
+      required: [key_id, name, prefix, scopes]
+      properties:
+        key_id: { type: string, format: uuid }
+        name: { type: string }
+        prefix: { type: string }
+        scopes: { type: array, items: { type: string } }
+        expires_at: { type: [string, 'null'], format: date-time }
+        last_used_at: { type: [string, 'null'], format: date-time }
+        revoked_at: { type: [string, 'null'], format: date-time }
+
+    Task:
+      type: object
+      required: [name, task_family, workload]
+      properties:
+        name: { type: string, pattern: '^[a-z0-9_.-]{1,64}$' }
+        task_family: { type: string }
+        workload:
+          type: string
+          enum: [chat, rag, extraction, classification, coding_agent, summarisation, creative, embedding, general]
+        tier: { type: string, enum: [interactive, standard, batch], default: standard }
+        default_max_tokens: { type: integer, default: 512 }
+        max_max_tokens: { type: integer, default: 4096 }
+        cache_mode: { type: string, enum: ['off', exact, exact_and_semantic], default: exact }
+        semantic_threshold: { type: [number, 'null'], minimum: 0.8, maximum: 1.0 }
+        cache_ttl_seconds: { type: integer, default: 86400 }
+        verify_semantic_hits: { type: boolean, default: false }
+        cascade_enabled: { type: boolean, default: true }
+        confidence_floor: { type: [number, 'null'] }
+        data_class: { type: string, enum: [public, internal, confidential, restricted], default: internal }
+        quality_floor: { type: number, default: 0.48 }
+
+    RoutingPin:
+      type: object
+      required: [reason]
+      properties:
+        pin_id: { type: string, format: uuid, readOnly: true }
+        tenant_id: { type: [string, 'null'], format: uuid }
+        task_id: { type: [string, 'null'], format: uuid }
+        data_class: { type: [string, 'null'] }
+        pinned_arm: { type: [string, 'null'] }
+        excluded_arms: { type: array, items: { type: string } }
+        reason: { type: string }
+        priority: { type: integer, default: 100 }
+        expires_at: { type: [string, 'null'], format: date-time }
+
+    ReleasePlan:
+      type: object
+      properties:
+        shadow_hours: { type: integer, default: 24 }
+        canary_steps:
+          type: array
+          items: { type: number, minimum: 0, maximum: 0.05 }
+          default: [0.01, 0.05]
+        step_min_requests: { type: integer, default: 2000 }
+        step_min_hours: { type: integer, default: 6 }
+        auto_rollback: { type: boolean, const: true }
+
+    Release:
+      type: object
+      properties:
+        release_id: { type: string, format: uuid }
+        artefact_id: { type: string, format: uuid }
+        status: { type: string, enum: [pending, shadow, canary, promoted, rolled_back, aborted] }
+        current_weight: { type: number }
+        plan: { $ref: '#/components/schemas/ReleasePlan' }
+        change_request: { type: [string, 'null'] }
+        approved_by: { type: [string, 'null'] }
+
+    UsageRow:
+      type: object
+      properties:
+        usage_date: { type: string, format: date }
+        tenant_id: { type: string, format: uuid }
+        task_name: { type: string }
+        arm_id: { type: string }
+        region: { type: string }
+        tier: { type: string }
+        requests: { type: integer }
+        cache_hits: { type: integer }
+        input_tokens: { type: integer }
+        output_tokens: { type: integer }
+        cost_usd: { type: string }
+        cost_basis: { type: string, enum: [direct, allocated_settled] }
+        frontier_equiv_usd: { type: string }
