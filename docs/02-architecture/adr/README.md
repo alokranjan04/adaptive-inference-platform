@@ -12,7 +12,7 @@ ADRs follow the [template](../../10-governance/templates/adr-template.md) (Micha
 | [0006](0006-quantisation.md) | FP8 on H100, AWQ INT4 on A100, gated by evals | Accepted | 2026-12-05 |
 | [0007](0007-semantic-cache-per-task.md) | Semantic cache per task, off by default for creative tasks | Accepted | 2026-12-05 |
 | [0008](0008-control-plane-postgresql.md) | PostgreSQL for the control plane; Delta lakehouse for events | Accepted | 2026-12-05 |
-| [0009](0009-service-language-python.md) | Python 3.12 + FastAPI for services | Proposed | 2026-12-05 |
+| [0009](0009-service-language-python.md) | Python 3.12 + FastAPI for services | Accepted | 2026-12-05 |
 | [0010](0010-iac-terraform-gitops-flux.md) | Terraform for Azure, Helm + Flux for cluster | Proposed | 2026-12-05 |
 | [0011](0011-preference-tuning-dpo-grpo.md) | DPO first, GRPO for verifiable tasks | Accepted | 2026-12-05 |
 | [0012](0012-capacity-reserved-spot-burst.md) | Reserved base + spot batch + frontier burst | Accepted | 2026-12-05 |

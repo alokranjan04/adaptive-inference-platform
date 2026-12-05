@@ -1,0 +1,166 @@
+# sopi local stack (docs/11-delivery/local-deployment-profile.md §2.2).
+# Start with: python tasks.py up    (wraps: docker compose --env-file .env.local -f deploy/compose/docker-compose.yml --profile app up -d)
+# Every published port is bound to 127.0.0.1 and lives in the 18000-18999 block, clear of the
+# owner's other containers (5001, 5432, 5678, 6333, 8080, 11434).
+name: sopi
+
+x-python: &python
+  build:
+    context: ../..
+    dockerfile: deploy/compose/Dockerfile.python
+  image: sopi/python:dev
+  restart: unless-stopped
+
+services:
+  # ---------------- stateful dependencies ----------------
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: sopi
+      POSTGRES_PASSWORD: ${SOPI_PG_PASSWORD:?run python tasks.py secrets}
+      POSTGRES_DB: sopi
+    ports: ["127.0.0.1:18432:5432"]
+    volumes: [pg-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sopi -d sopi"]
+      interval: 5s
+      retries: 20
+
+  redis:
+    image: redis:8.2
+    command: ["redis-server", "--requirepass", "${SOPI_REDIS_PASSWORD:?run python tasks.py secrets}", "--appendonly", "yes"]
+    ports: ["127.0.0.1:18379:6379"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PW\" --no-auth-warning ping | grep PONG"]
+      interval: 5s
+      retries: 20
+    environment:
+      REDIS_PW: ${SOPI_REDIS_PASSWORD}
+
+  redpanda:
+    image: redpandadata/redpanda:v25.2.1
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=1G
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:18092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://127.0.0.1:18092
+    ports: ["127.0.0.1:18092:18092"]
+    volumes: [redpanda-data:/var/lib/redpanda/data]
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true'"]
+      interval: 10s
+      retries: 20
+
+  seaweedfs:
+    # S3-compatible object store + Delta lakehouse backing (MinIO no longer publishes images).
+    image: chrislusf/seaweedfs:3.97
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-s3.config=/etc/seaweedfs/s3.json", "-master.volumeSizeLimitMB=1024"]
+    ports: ["127.0.0.1:18333:8333"]
+    volumes:
+      - seaweed-data:/data
+      - ./.generated/s3.json:/etc/seaweedfs/s3.json:ro
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.4.0
+    command: ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000",
+              "--backend-store-uri", "sqlite:////mlflow/mlflow.db", "--artifacts-destination", "/mlflow/artifacts"]
+    ports: ["127.0.0.1:18500:5000"]
+    volumes: [mlflow-data:/mlflow]
+
+  # ---------------- observability ----------------
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.135.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes: [./config/otel/config.yaml:/etc/otelcol/config.yaml:ro]
+    ports: ["127.0.0.1:18317:4317", "127.0.0.1:18318:4318"]
+    depends_on: [jaeger, loki]
+
+  prometheus:
+    image: prom/prometheus:v3.6.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d", "--web.enable-remote-write-receiver"]
+    volumes:
+      - ./config/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom-data:/prometheus
+    ports: ["127.0.0.1:18909:9090"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
+  grafana:
+    image: grafana/grafana:12.2.0
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${SOPI_GRAFANA_PASSWORD:?run python tasks.py secrets}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["127.0.0.1:18300:3000"]
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.73.0
+    ports: ["127.0.0.1:18686:16686"]
+
+  loki:
+    image: grafana/loki:3.5.5
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    ports: ["127.0.0.1:18310:3100"]
+
+  # ---------------- sopi services (profile: app) ----------------
+  mockarm:
+    <<: *python
+    profiles: [app]
+    command: ["uvicorn", "sopi_mockarm.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["127.0.0.1:18090:8000"]
+
+  gateway:
+    <<: *python
+    profiles: [app]
+    command: ["uvicorn", "sopi_gateway.app:app_factory", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      SOPI_MOCKARM_URL: http://mockarm:8000
+      SOPI_VLLM_URL: http://vllm:8000
+      SOPI_OLLAMA_URL: http://host.docker.internal:11434
+      SOPI_DATABASE_URL: postgresql+psycopg://sopi:${SOPI_PG_PASSWORD}@postgres:5432/sopi
+      SOPI_REDIS_URL: redis://:${SOPI_REDIS_PASSWORD}@redis:6379/0
+      SOPI_KAFKA_BOOTSTRAP: redpanda:9092
+      SOPI_OTEL_ENDPOINT: http://otel-collector:4317
+    ports: ["127.0.0.1:18080:8000"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      mockarm: {condition: service_started}
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+
+  # ---------------- GPU arm (profile: gpu) ----------------
+  vllm:
+    image: vllm/vllm-openai:v0.11.0
+    profiles: [gpu]
+    command:
+      - --model=Qwen/Qwen2.5-1.5B-Instruct
+      - --served-model-name=qwen2.5-1.5b-instruct
+      - --gpu-memory-utilization=0.55
+      - --max-model-len=8192
+      - --enable-lora
+      - --max-loras=4
+      - --max-lora-rank=16
+      - --enable-prefix-caching
+    ports: ["127.0.0.1:18000:8000"]
+    volumes: [hf-cache:/root/.cache/huggingface]
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
+
+volumes:
+  pg-data:
+  redis-data:
+  redpanda-data:
+  seaweed-data:
+  mlflow-data:
+  prom-data:
+  grafana-data:
+  hf-cache:

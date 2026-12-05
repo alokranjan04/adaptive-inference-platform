@@ -7,3 +7,8 @@ __pycache__/
 .DS_Store
 bench/results/**/raw/
 .archify/
+deploy/compose/.generated/
+.coverage
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

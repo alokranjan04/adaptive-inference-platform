@@ -2,7 +2,7 @@
 
 | Field | Value |
 |-------|-------|
-| Status | Draft v0.2, **awaiting owner review before code starts** |
+| Status | Draft v0.3. Decisions D-1..D-5 confirmed by the owner 2026-12-06; phase 0 started |
 | Deployment target | **Local-only, zero cost** ([ADR-0016](../02-architecture/adr/0016-local-only-deployment-target.md), [local profile](local-deployment-profile.md)). Azure is specified and validated, not deployed. |
 | Owner | Alok Ranjan |
 | Last updated | 2026-12-06 |
@@ -14,19 +14,19 @@
 - **Vertical slices.** Each milestone ends with a demoable path through the system (e.g. "OpenAI SDK → gateway → mock arm → events in lakehouse → Grafana panel").
 - **Phases follow the source roadmap** (24 weeks for 2–4 engineers). For a solo builder, expect roughly 1.5–2× the calendar time; scope cuts are listed per phase.
 
-## 2. Tech stack (proposed; ADR-0009/0010/0015 pending confirmation)
+## 2. Tech stack (ADR-0009 accepted; ADR-0010/0015 apply to the production target)
 
 | Concern | Choice | Local substitute |
 |---------|--------|------------------|
 | Language / framework | Python 3.12, FastAPI, Pydantic v2, httpx, uvicorn/uvloop | same |
-| Packaging / tooling | `uv` workspace, ruff, mypy, pytest, hypothesis, pre-commit | same |
+| Packaging / tooling | Pinned `requirements.txt` / `requirements-dev.txt` (compiled by `uv pip compile` from `requirements/*.in`), ruff, mypy, pytest, hypothesis, pre-commit | same |
 | Control-plane DB | Azure PostgreSQL Flexible 16, SQLAlchemy 2 + Alembic | `postgres:16` |
-| Cache / limits / vectors | Azure Cache for Redis Enterprise (RediSearch) | `redis/redis-stack` |
+| Cache / limits / vectors | Azure Cache for Redis Enterprise (RediSearch) | `redis:8.2` (built-in Query Engine) |
 | Event bus | Event Hubs (Kafka API), `aiokafka` | Redpanda |
-| Lakehouse | ADLS Gen2 + Delta (`delta-rs` / Spark) | MinIO + `delta-rs` (`deltalake` Python) |
-| Object store | Blob Storage | MinIO |
+| Lakehouse | ADLS Gen2 + Delta (`delta-rs` / Spark) | SeaweedFS (S3) + `delta-rs` (`deltalake` Python) |
+| Object store | Blob Storage | SeaweedFS (S3) |
 | Registry / tracking | Azure ML MLflow | `mlflow` server |
-| Inference engine | vLLM (pinned digest) | vLLM on RTX 4060 (Qwen2.5-1.5B + LoRA); Ollama on CPU (Qwen2.5-7B Q4); MockArm |
+| Inference engine | vLLM (pinned digest) | vLLM on RTX 4060 (Qwen2.5-1.5B + LoRA); Ollama on CPU (`qwen3.5:9b`); MockArm |
 | Frontier | Azure OpenAI (+ optional second provider) | MockArm with frontier profile (or a real key if you choose) |
 | Guardrails | Presidio, Azure AI Content Safety | Presidio + local classifier + fake Content Safety |
 | Observability | OTel Collector, Managed Prometheus/Grafana, App Insights/Tempo | OTel Collector, Prometheus, Grafana, Jaeger, Loki |
@@ -80,7 +80,7 @@ LLMInference/
 |------|--------|----------|
 | Repo scaffolding, uv workspace, pre-commit, CI skeleton (lint, type, unit, contract) | Green CI on empty services | NFR-MNT-001/002 |
 | Docs CI: markdown lint, link check, Spectral lint of openapi, SQL parse, traceability checker | Docs gate in CI | Governance §5 |
-| Local stack compose (Postgres, Redis Stack, Redpanda, MinIO, MLflow, OTel, Prometheus, Grafana, Jaeger) | `make up` | NFR-PORT-001 |
+| Local stack compose (Postgres, Redis 8, Redpanda, SeaweedFS (S3), MLflow, OTel, Prometheus, Grafana, Jaeger) | `make up` | NFR-PORT-001 |
 | MockArm server (OpenAI-compatible, latency/failure injection) | `mocks/arm` | Test strategy §5 |
 | Code generation from contracts (Pydantic models from openapi + event schemas) | `sopi-core` | TC-API-001, TC-DAT-002 |
 | Alembic baseline from `schema.sql` + schema-diff test | Migrations | TC-DAT-001 |
@@ -106,7 +106,7 @@ Solo scope cut if needed: Entra auth (API keys only), Node SDK tests, multilingu
 |-----------|-------|---------|
 | M2.1 Local cluster + Azure IaC (not applied) | kind cluster, Helm charts, KEDA, Kueue, Flux layout; Terraform for VNet, private AKS, PG, Redis, Event Hubs, Storage, Key Vault, ACR, Monitor, validated in CI (`terraform validate`, tflint, checkov) but not applied | TC-SEC-004/005 (config-level) |
 | M2.2 vLLM SLM | vLLM container on the RTX 4060 (Qwen2.5-1.5B), weights verification, multi-LoRA, readiness; Helm chart for AKS validated only | TC-SRV-001..006 |
-| M2.3 Mid arm | Ollama Qwen2.5-7B Q4 on CPU behind the same `ArmClient`; profile B (7B AWQ on GPU) for benchmarks; 70B/H100 chart validated only | TC-SRV-008 (config), TC-GW-020..025 |
+| M2.3 Mid arm | Ollama `qwen3.5:9b` on CPU behind the same `ArmClient`; profile B (7B AWQ on GPU) for benchmarks; 70B/H100 chart validated only | TC-SRV-008 (config), TC-GW-020..025 |
 | M2.4 Autoscaling | KEDA ScaledObjects on queue/KV over MockArm replicas in kind, warm-spare placeholder, admission control | TC-SCL-001..004, TC-GW-019 |
 | M2.5 Static router + cascade | Router library (rules + static policy + logging with propensities, 2% exploration), circuit breakers, cascade | TC-RTR-001..014, TC-GW-020..025 |
 | M2.6 Eval gates in CI | EG-1..EG-6 automation, quantised variants, release freezes, manual promotion with audit | TC-EVL-*, TC-REL-001/006/007 |
@@ -164,12 +164,12 @@ Critical path: contracts → gateway thin slice → events/lakehouse → golden 
 6. Docs updated (component spec, runbook if operational behaviour changed).
 7. Traceability matrix updated (CI check passes).
 
-## 8. Decisions needed from the owner before coding
+## 8. Owner decisions
 
 | # | Decision | Status / recommendation |
 |---|----------|-------------------------|
-| D-1 | Service language (ADR-0009) | Open. Recommend Python 3.12 + FastAPI throughout; revisit the gateway hot path only if NFR-PERF-004 fails |
+| D-1 | Service language (ADR-0009) | **Decided 2026-12-06:** Python 3.12 + FastAPI throughout; revisit the gateway hot path only if NFR-PERF-004 fails |
 | D-2 | Build mode | **Decided 2026-12-06: local-only, zero cost** (ADR-0016) |
-| D-3 | Frontier arm | Open. Recommend MockArm "frontier" profile; plug in a real API key later only if you want real frontier comparisons |
-| D-4 | Initial task families for golden sets | Open. Recommend intent classification, invoice extraction (JSON), internal-docs RAG QA |
-| D-5 | Scope for a solo build | Open. Recommend all four phases; two-region simulation and Entra-style token auth as stretch |
+| D-3 | Frontier arm | **Decided 2026-12-06:** MockArm "frontier" profile; a real API key can be plugged in later |
+| D-4 | Initial task families for golden sets | **Decided 2026-12-06:** intent classification, invoice extraction (JSON), internal-docs RAG QA |
+| D-5 | Scope for a solo build | **Decided 2026-12-06:** all four phases; two-region simulation and Entra-style token auth as stretch |

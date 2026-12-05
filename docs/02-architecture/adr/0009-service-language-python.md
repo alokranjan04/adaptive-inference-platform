@@ -1,6 +1,6 @@
 # ADR-0009: Python 3.12 + FastAPI for services
 
-- **Status:** Proposed (confirm with owner) · **Date:** 2026-12-05
+- **Status:** Accepted (owner, 2026-12-06) · **Date:** 2026-12-05
 
 ## Context
 The ML ecosystem (vLLM, TRL, PEFT, MLflow, Presidio, OPE libraries) is Python. A small team benefits from one language.

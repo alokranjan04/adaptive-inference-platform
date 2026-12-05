@@ -1,0 +1,12 @@
+# One image for sopi's Python services (gateway, mockarm, admin API, workers). Command chosen per service.
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app/packages/sopi-core/src:/app/services/gateway/src:/app/services/admin-api/src:/app/mocks/arm/src
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+COPY packages packages
+COPY services services
+COPY mocks mocks
+RUN useradd --uid 10001 --no-create-home sopi
+USER sopi

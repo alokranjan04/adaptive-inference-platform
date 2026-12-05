@@ -32,7 +32,7 @@ Responses are written only if: `finish_reason = stop`, outbound guard `allow`, s
 
 ## 4. Semantic cache
 
-- Embedder: small sentence encoder (e.g. bge-small-en class, 384-d; multilingual variant if tenant flags non-English), version-pinned; index tag `embedder_ver` so a new embedder starts a fresh namespace.
+- Embedder: small sentence encoder (e.g. bge-small-en class, 384-d; multilingual variant if tenant flags non-English), version-pinned; index tag `embedder_ver` so a new embedder starts a fresh namespace. **Local build:** `nomic-embed-text` (768-d) via Ollama, so the index dimension is a per-embedder-version setting, not a constant.
 - Text embedded: the **last user message plus the system prompt hash** (system prompt is matched exactly by hash tag, not embedded) — prevents hits across different instructions.
 - Query: KNN k=3 filtered by `@tenant:{id} @task:{name} @sys:{hash} @embedder_ver:{v}`; accept best if cosine ≥ task `semantic_threshold`.
 - Default thresholds (to be tuned by BM-4): classification 0.95, extraction 0.97, FAQ/chat 0.93; never below 0.90 without an ADR.

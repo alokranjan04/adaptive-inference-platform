@@ -10,6 +10,7 @@ Sources (normative):
     docs/07-evals/eval-spec.md       eval gates (EG-*) - mapped to requirements below
     docs/05-components/*.md          component spec that covers each area
 """
+
 from __future__ import annotations
 
 import re
@@ -87,11 +88,19 @@ LOCAL_STATUS: dict[str, str] = {
 }
 
 AREA_SPEC = {
-    "GW": "05-components/gateway.md", "RTR": "05-components/router.md", "CCH": "05-components/cache.md",
-    "SRV": "05-components/serving.md", "BAT": "05-components/batch.md", "SCL": "05-components/autoscaling.md",
-    "GRD": "05-components/guardrails.md", "LRN": "05-components/learning-loop.md",
-    "EVL": "07-evals/eval-spec.md", "REL": "05-components/release-controller.md",
-    "TEN": "03-data/data-model.md", "CST": "01-product/cost-model.md", "ADM": "09-security/security-privacy.md",
+    "GW": "05-components/gateway.md",
+    "RTR": "05-components/router.md",
+    "CCH": "05-components/cache.md",
+    "SRV": "05-components/serving.md",
+    "BAT": "05-components/batch.md",
+    "SCL": "05-components/autoscaling.md",
+    "GRD": "05-components/guardrails.md",
+    "LRN": "05-components/learning-loop.md",
+    "EVL": "07-evals/eval-spec.md",
+    "REL": "05-components/release-controller.md",
+    "TEN": "03-data/data-model.md",
+    "CST": "01-product/cost-model.md",
+    "ADM": "09-security/security-privacy.md",
 }
 
 
@@ -156,7 +165,11 @@ def main() -> int:
         lines.append(
             f"| {rid} | {short(text)} | {phase} | {spec_link} | {', '.join(tcs) or '**GAP**'} | {', '.join(other) or '-'} | {LOCAL_STATUS.get(rid, 'local')} |"
         )
-    lines += ["", f"Requirements: {len(reqs)} · without verification: {len(missing)} · unknown requirement references in tests: {len(unknown)}", ""]
+    lines += [
+        "",
+        f"Requirements: {len(reqs)} · without verification: {len(missing)} · unknown requirement references in tests: {len(unknown)}",
+        "",
+    ]
     if missing:
         lines += ["## Gaps", ""] + [f"- {m}" for m in missing] + [""]
 

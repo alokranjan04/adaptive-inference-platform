@@ -1,0 +1,13 @@
+# Dev, test and contract tooling. Run: python tasks.py lock
+-c ../requirements.txt
+pytest
+pytest-asyncio
+pytest-cov
+hypothesis
+respx
+ruff
+mypy
+types-pyyaml
+datamodel-code-generator
+openapi-spec-validator
+pre-commit

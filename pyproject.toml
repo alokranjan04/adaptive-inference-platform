@@ -1,0 +1,50 @@
+# Tool configuration only. Dependencies are pinned in requirements.txt / requirements-dev.txt
+# (compiled from requirements/*.in with `python tasks.py lock`).
+[project]
+name = "sopi"
+version = "0.1.0"
+description = "Self-optimizing LLM inference platform (spec: docs/)"
+requires-python = ">=3.12,<3.13"
+
+[tool.pytest.ini_options]
+pythonpath = ["packages/sopi-core/src", "services/gateway/src", "services/admin-api/src", "mocks/arm/src", "tools"]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+  "integration: needs the docker compose stack (python tasks.py up)",
+]
+addopts = "-ra --strict-markers"
+
+[tool.coverage.run]
+source = ["packages", "services", "mocks"]
+omit = ["*/contracts/openapi_models.py", "*/migrations/*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["packages/sopi-core/src/sopi_core/contracts/openapi_models.py", "docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC", "RUF", "PL"]
+ignore = ["PLR0913", "PLR2004", "PLR0915", "PLR0911", "S311", "PLC0415", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "PLR2004"]
+"tasks.py" = ["S603", "S607", "S310", "T201"]
+"tools/**" = ["S603", "S607", "T201"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["sopi_core", "sopi_gateway", "sopi_mockarm", "sopi_admin"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["packages/sopi-core/src", "services/gateway/src", "mocks/arm/src"]
+mypy_path = ["packages/sopi-core/src", "services/gateway/src", "mocks/arm/src"]
+explicit_package_bases = true
+strict = true
+exclude = ['openapi_models[.]py$']
+
+[[tool.mypy.overrides]]
+module = ["sopi_core.contracts.*"]
+ignore_errors = true

@@ -1,0 +1,69 @@
+# Dev/test tooling, pinned. Install: pip install -r requirements-dev.txt (pulls runtime pins too)
+-r requirements.txt
+annotated-types==0.8.0    # via pydantic, -c requirements/../requirements.txt
+anyio==4.16.0             # via httpx, -c requirements/../requirements.txt
+argcomplete==3.8.0        # via datamodel-code-generator
+ast-serialize==0.13.1     # via mypy
+attrs==26.1.0             # via jsonschema, jsonschema-path, referencing
+black==26.10.1            # via datamodel-code-generator
+certifi==2026.11.20       # via httpcore, httpx, -c requirements/../requirements.txt
+cfgv==3.5.0               # via pre-commit
+click==8.5.1              # via black, -c requirements/../requirements.txt
+colorama==0.4.6           # via pytest
+coverage==7.18.0          # via pytest-cov
+datamodel-code-generator==0.108.0  # via -r requirements/dev.in
+distlib==0.4.4            # via virtualenv
+filelock==4.3.3           # via python-discovery, virtualenv
+genson==1.4.0             # via datamodel-code-generator
+h11==0.16.0               # via httpcore, -c requirements/../requirements.txt
+httpcore==1.0.9           # via httpx, -c requirements/../requirements.txt
+httpx==0.29.0             # via respx, -c requirements/../requirements.txt
+hypothesis==6.170.29      # via -r requirements/dev.in
+identify==2.6.20          # via pre-commit
+idna==3.21                # via anyio, httpx, -c requirements/../requirements.txt
+inflect==7.6.0            # via datamodel-code-generator
+iniconfig==2.3.1          # via pytest
+isort==8.0.1              # via datamodel-code-generator
+jaraco-functools==4.6.0   # via inflect
+jinja2==3.1.6             # via datamodel-code-generator
+jsonschema==4.26.0        # via openapi-schema-validator, openapi-spec-validator
+jsonschema-path==0.5.0    # via openapi-spec-validator
+jsonschema-specifications==2025.9.1  # via jsonschema, openapi-schema-validator
+lazy-object-proxy==1.13.0  # via openapi-spec-validator
+librt==0.17.0             # via mypy
+markupsafe==3.0.4         # via jinja2, -c requirements/../requirements.txt
+more-itertools==11.2.1    # via inflect, jaraco-functools
+mypy==2.4.1               # via -r requirements/dev.in
+mypy-extensions==1.2.0    # via black, librt, mypy
+nodeenv==1.12.0           # via pre-commit
+openapi-schema-validator==0.9.0  # via openapi-spec-validator
+openapi-spec-validator==0.9.0  # via -r requirements/dev.in
+packaging==26.4           # via black, pytest, virtualenv, -c requirements/../requirements.txt
+pathable==0.6.0           # via jsonschema-path
+pathspec==1.1.1           # via black, mypy
+platformdirs==4.14.9      # via black, virtualenv
+pluggy==1.7.0             # via pytest, pytest-cov
+pre-commit==4.7.0         # via -r requirements/dev.in
+pydantic==2.14.4          # via datamodel-code-generator, openapi-schema-validator, openapi-spec-validator, pydantic-settings, -c requirements/../requirements.txt
+pydantic-core==2.50.5     # via pydantic, -c requirements/../requirements.txt
+pydantic-settings==2.16.4  # via openapi-schema-validator, openapi-spec-validator, -c requirements/../requirements.txt
+pygments==2.21.0          # via pytest
+pytest==9.2.0             # via pytest-asyncio, pytest-cov, -r requirements/dev.in
+pytest-asyncio==1.5.0     # via -r requirements/dev.in
+pytest-cov==7.1.0         # via -r requirements/dev.in
+python-discovery==1.9.10  # via virtualenv
+python-dotenv==1.2.4      # via pydantic-settings, -c requirements/../requirements.txt
+pytokens==0.4.1           # via black
+pyyaml==6.0.4             # via datamodel-code-generator, jsonschema-path, pre-commit, -c requirements/../requirements.txt
+referencing==0.37.0       # via jsonschema, jsonschema-path, jsonschema-specifications, openapi-schema-validator
+respx==0.23.1             # via -r requirements/dev.in
+rfc3339-validator==0.1.4  # via openapi-schema-validator
+rpds-py==2026.9.1         # via jsonschema, referencing
+ruff==0.17.6              # via -r requirements/dev.in
+six==1.17.0               # via rfc3339-validator
+sortedcontainers==2.4.0   # via hypothesis
+typeguard==4.6.1          # via inflect
+types-pyyaml==6.0.12.20261122  # via -r requirements/dev.in
+typing-extensions==4.16.0  # via anyio, datamodel-code-generator, mypy, pydantic, pydantic-core, pydantic-settings, pytest-asyncio, referencing, typeguard, typing-inspection, -c requirements/../requirements.txt
+typing-inspection==0.4.5  # via pydantic, pydantic-settings, -c requirements/../requirements.txt
+virtualenv==21.16.0       # via pre-commit

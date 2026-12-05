@@ -86,9 +86,9 @@ Roles: Incident Commander, Ops lead, Comms lead, Scribe. Postmortem (blameless, 
 ## Local operations runbooks (laptop, ADR-0016)
 
 ## RB-L01 Start, stop and reset the stack
-- **Start:** start Docker Desktop (WSL2 backend) → `make up` (compose: Postgres, Redis, Redpanda, MinIO, MLflow, observability, services) → `make vllm-up` (GPU `slm`) → `ollama serve` (if not running) → optionally `make kind-up` for Kubernetes tests.
+- **Start:** start Docker Desktop (WSL2 backend) → `make up` (or `python tasks.py up`; compose: Postgres, Redis, Redpanda, SeaweedFS (S3), MLflow, observability, services) → `make vllm-up` (GPU `slm`) → `ollama serve` (if not running) → optionally `make kind-up` for Kubernetes tests.
 - **Stop:** `make down`, `make vllm-down`; `make kind-down` deletes the kind cluster.
-- **Reset data:** `make reset` drops local volumes (Postgres, Redis, MinIO, Delta) after confirmation. Golden sets are restored from the `golden-sets` bucket seed.
+- **Reset data:** `make reset` drops local volumes (Postgres, Redis, SeaweedFS (S3), Delta) after confirmation. Golden sets are restored from the `golden-sets` bucket seed.
 - **Verify:** `make smoke` runs TC-GW-001/002 against the local gateway.
 
 ## RB-L02 vLLM out of GPU memory (OOM at start or under load)
@@ -110,11 +110,11 @@ Roles: Incident Commander, Ops lead, Comms lead, Scribe. Postmortem (blameless, 
 - **Mitigate:** update the NVIDIA Windows driver (WSL uses it directly; do not install a Linux driver inside WSL); enable "Use the WSL 2 based engine"; `wsl --update`.
 
 ## RB-L06 Disk space low
-- Model cache (Hugging Face inside WSL, Ollama on Windows), Delta tables in MinIO and Prometheus data are the main consumers. Prune old model revisions, `docker system prune` (after confirmation), shorten Prometheus retention, run Delta VACUUM.
+- Model cache (Hugging Face inside WSL, Ollama on Windows), Delta tables in SeaweedFS (S3) and Prometheus data are the main consumers. Prune old model revisions, `docker system prune` (after confirmation), shorten Prometheus retention, run Delta VACUUM.
 
 ## RB-L07 Ollama arm unavailable or slow
 - **Diagnose:** `ollama ps`, `ollama list`; CPU saturation from other workloads.
-- **Mitigate:** the router's breaker sends `mid` traffic to the next arm automatically. Restart Ollama; pre-load the model (`ollama run qwen2.5:7b-instruct-q4_K_M ""`) before tests; set `OLLAMA_KEEP_ALIVE` so the model does not unload between tests.
+- **Mitigate:** the router's breaker sends `mid` traffic to the next arm automatically. Restart Ollama; pre-load the model (`ollama run qwen3.5:9b ""`) before tests; set `OLLAMA_KEEP_ALIVE` so the model does not unload between tests.
 
 ## RB-L08 kind cluster broken
 - `kind delete cluster --name sopi && make kind-up`. Helm releases and KEDA/Kueue are reinstalled by the script; stateful services live in compose, so no data is lost.

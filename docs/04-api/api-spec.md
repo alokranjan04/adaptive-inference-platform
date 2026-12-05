@@ -18,7 +18,7 @@
 
 | Env | Data plane | Admin |
 |-----|------------|-------|
-| local | `http://localhost:8080/v1` | `http://localhost:8081/admin/v1` |
+| local | `http://127.0.0.1:18080/v1` | `http://127.0.0.1:18081/admin/v1` |
 | dev | `https://dev.api.sopi.<domain>/v1` | `https://dev.admin.sopi.<domain>/admin/v1` (private) |
 | prod | `https://api.sopi.<domain>/v1` | private endpoint only |
 

@@ -293,7 +293,7 @@ flowchart TB
 
 | Env | Purpose | Infra | Models | Data |
 |-----|---------|-------|--------|------|
-| `local` (**only deployed env**, ADR-0016) | Development, integration, benchmarks | Laptop: docker compose (Postgres, Redis Stack, Redpanda, MinIO, MLflow, OTel, Prometheus, Grafana, Jaeger) + kind (KEDA, Kueue, EPP) + vLLM on RTX 4060 + Ollama on CPU | Qwen2.5-1.5B + LoRA (slm), Qwen2.5-7B Q4 (mid), MockArm (frontier) | Synthetic |
+| `local` (**only deployed env**, ADR-0016) | Development, integration, benchmarks | Laptop: docker compose (Postgres, Redis 8, Redpanda, SeaweedFS (S3), MLflow, OTel, Prometheus, Grafana, Jaeger) + kind (KEDA, Kueue, EPP) + vLLM on RTX 4060 + Ollama on CPU | Qwen2.5-1.5B + LoRA (slm), Qwen2.5-7B Q4 (mid), MockArm (frontier) | Synthetic |
 | `ci` | Automated tests | kind cluster + testcontainers | Tiny model + mocks | Synthetic + golden fixtures |
 | `dev` | Integration on Azure — *specified, not deployed* | 1 region, small AKS, 1 GPU node (spot) | 8B SLM | Synthetic + opted-in samples |
 | `staging` | Pre-prod, load and chaos — *specified, not deployed* | 1 region, production-shaped | 8B + 70B | Replayed redacted traces |

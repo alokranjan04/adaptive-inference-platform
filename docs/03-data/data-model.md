@@ -12,10 +12,10 @@
 | Store | Technology (Azure / local) | Holds | Source of truth? | Criticality | Backup |
 |-------|----------------------------|-------|------------------|-------------|--------|
 | Control-plane DB | PostgreSQL Flexible Server 16 / Postgres container | Tenants, keys, tasks, arms, artefact index, policies, releases, evals, batches, usage aggregates, audit | **Yes** | Tier 0 | PITR 35 days, geo-redundant backup, cross-region replica |
-| Hot cache | Azure Cache for Redis Enterprise (RediSearch) / Redis Stack | Exact cache, semantic vectors, rate-limit buckets, breaker state, session affinity, config cache | No (derived) | Tier 1 (degrades gracefully) | None; rebuilt |
+| Hot cache | Azure Cache for Redis Enterprise (RediSearch) / Redis 8 | Exact cache, semantic vectors, rate-limit buckets, breaker state, session affinity, config cache | No (derived) | Tier 1 (degrades gracefully) | None; rebuilt |
 | Event bus | Event Hubs (Kafka) / Redpanda | Request, decision, usage, feedback, guardrail, judge events | Transit | Tier 1 | 7-day retention + Capture |
-| Lakehouse | ADLS Gen2 + Delta Lake / MinIO + delta-rs | All events (bronze/silver/gold), training datasets, OPE datasets | **Yes** for history | Tier 1 | GZRS, Delta time travel 30 days |
-| Object store | Blob Storage / MinIO | Model weights, adapters, batch files, golden sets, eval reports, checkpoints | **Yes** for artefacts | Tier 0 for weights | GZRS, soft delete 14 days, immutability for golden sets |
+| Lakehouse | ADLS Gen2 + Delta Lake / SeaweedFS (S3) + delta-rs | All events (bronze/silver/gold), training datasets, OPE datasets | **Yes** for history | Tier 1 | GZRS, Delta time travel 30 days |
+| Object store | Blob Storage / SeaweedFS (S3) | Model weights, adapters, batch files, golden sets, eval reports, checkpoints | **Yes** for artefacts | Tier 0 for weights | GZRS, soft delete 14 days, immutability for golden sets |
 | Model registry | Azure ML registry (MLflow) / MLflow container | Artefact versions, lineage, metrics, model cards | **Yes** for lineage | Tier 1 | Platform-managed |
 | Secrets | Key Vault / `.env` + sops | Pepper for key hashing, provider keys, CMKs | Yes | Tier 0 | Soft delete + purge protection |
 
