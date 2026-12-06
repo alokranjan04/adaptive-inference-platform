@@ -2,8 +2,8 @@
 
 **Codename:** `sopi` (Self-Optimizing Platform for Inference)
 **Owner:** Alok Ranjan (Product + Tech Lead)
-**Status:** Draft v0.2 for review (local-only build target added 2026-12-06)
-**Last updated:** 2026-12-05
+**Status:** Draft v0.3 for review (production-readiness gates and initial workload scope clarified 2026-12-06)
+**Last updated:** 2026-12-06
 **Source design:** [Self-Optimizing LLM Inference Platform on Azure AKS + vLLM](https://claude.ai/artifact/BF3gLG2z9qEvxN9m14fqJQ) (design doc, 2026-12-03)
 
 This folder is the single source of truth for the platform. We build it **spec-first**: no code merges unless it implements, tests or changes a numbered requirement in these documents. When code and spec disagree, the spec wins until a change request updates it.
@@ -43,6 +43,7 @@ This folder is the single source of truth for the platform. We build it **spec-f
 | 10 | Governance | [Templates](10-governance/templates/) | ADR, model card, eval report, change request, postmortem, data sheet |
 | 11 | Delivery | [Build plan](11-delivery/build-plan.md) | Phases, milestones, repo layout, tech stack, Definition of Done |
 | 11 | Delivery | [Local deployment profile](11-delivery/local-deployment-profile.md) | Zero-cost laptop setup: what runs where, arm mapping, VRAM budget, fidelity vs production |
+| 11 | Delivery | [Production readiness](11-delivery/production-readiness.md) | Workload scope, evidence gates, and conditions before a production pilot or scale-up |
 | -- | Reference | [Glossary](glossary.md) | Terms and abbreviations |
 
 ## 2. How spec-driven development works here

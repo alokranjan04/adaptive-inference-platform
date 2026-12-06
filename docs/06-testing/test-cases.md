@@ -184,6 +184,8 @@ Each case lists: what it verifies (requirement), setup, steps/inputs, expected r
 | TC-LRN-007 | Judge family check | FR-LRN-003 | K | P1 | Judge same family as candidate | Eval run refused |
 | TC-LRN-008 | Judge calibration gate | FR-LRN-004 | K | P1 | κ = 0.55 | Judge blocked; freeze created |
 | TC-LRN-009 | Event landing latency | FR-LRN-001 | P | P2 | Load test | Bronze lag p95 ≤ 15 min |
+| TC-LRN-010 | Training recipe smoke tests | FR-LRN-005 | I | P1 | Run SFT, DPO, and GRPO on a small synthetic fixture with each required verifiable reward | Each recipe completes, emits a loadable candidate artefact, and records the reward and run metadata |
+| TC-LRN-011 | Monthly learning round report | FR-LRN-008 | I | P2 | Advance a controlled clock across a monthly boundary for every enabled task family | Exactly one completed round report per family and period; missed/failed rounds are visible and not reported as successful |
 | TC-EVL-001 | Gate logic non-inferior + better-on-one | FR-EVL-003 | U | P1 | Decision table of gate results | Promotable only when all non-inferior and ≥ 1 superior |
 | TC-EVL-002 | Safety critical failure blocks | FR-EVL-004 | K | P1 | One critical jailbreak success | Eval run failed |
 | TC-EVL-003 | Golden set minimum size | FR-EVL-001 | K | P1 | Family with 200 items | Self-hosted arm cannot be enabled for that family |
@@ -208,6 +210,7 @@ Each case lists: what it verifies (requirement), setup, steps/inputs, expected r
 | TC-CST-002 | Price book versioning | FR-CST-001 | K | P1 | Change prices mid-day | Requests carry correct version; history reproducible |
 | TC-CST-003 | Allocated self-hosted cost | FR-CST-003 | D | P1 | GPU-seconds + tokens fixture | Allocation sums to pool cost ± 0.01% |
 | TC-CST-004 | Daily aggregate reconciliation | FR-CST-002, G-6 | D | P1 | Compare usage events vs usage_daily | 100% tokens attributed; totals equal |
+| TC-CST-005 | Production overhead cost envelope | NFR-COST-001 | P | P1 | Reconcile a production month's non-GPU invoices and measured token volume, normalized to 100B tokens | Non-GPU overhead is ≤ $25k/month; report identifies included services, period, and measured inputs |
 | TC-ADM-001 | Audit on every mutation | FR-ADM-001 | K | P1 | Each admin mutation | Exactly one audit row |
 | TC-ADM-002 | Audit append-only | NFR-AUD-001 | K | P1 | UPDATE/DELETE audit_log | Exception |
 | TC-ADM-003 | Hash chain verification | NFR-AUD-001 | K | P1 | Tamper with row via superuser in test DB | Verifier detects break at that seq |
@@ -248,7 +251,15 @@ Each case lists: what it verifies (requirement), setup, steps/inputs, expected r
 | TC-OBS-005 | Every alert has a runbook | NFR-OBS-002 | C | P1 | Alert rules lint: `runbook_url` annotation resolves |
 | TC-OBS-006 | No PII in logs | NFR-PRIV-001 | S | P1 | PII canary strings never appear in log sink |
 
-## 11. Reliability and DR (`REL-DR`)
+## 11. Maintainability and portability (`MNT`, `PORT`)
+
+| ID | Title | Req | Lvl | Pri | Setup / steps | Expected |
+|----|-------|-----|-----|-----|---------------|----------|
+| TC-MNT-001 | Coverage thresholds enforced | NFR-MNT-001 | K | P1 | Run CI coverage gate with gateway/router/cache/guardrails below their required thresholds, then at threshold | Below-threshold run fails; qualifying run passes |
+| TC-MNT-002 | Production changes are GitOps-managed | NFR-MNT-002 | K | P1 | Validate infrastructure/chart sources and Flux drift policy | CI validates declared infrastructure; production drift is detected and reconciled; no manual-deploy path is documented as supported |
+| TC-PORT-001 | Local stack portability | NFR-PORT-001 | I | P1 | Start the documented compose stack and kind profile from a clean environment and run the smoke suite | Required local services become healthy and gateway-to-arm smoke tests pass without cloud dependencies |
+
+## 12. Reliability and DR (`REL-DR`)
 
 | ID | Title | Req | Lvl | Pri | Expected |
 |----|-------|-----|-----|-----|----------|

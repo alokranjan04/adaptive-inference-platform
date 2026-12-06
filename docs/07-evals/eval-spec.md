@@ -2,10 +2,10 @@
 
 | Field | Value |
 |-------|-------|
-| Status | Draft v0.1 |
+| Status | Draft v0.2 |
 | Owner | ML Lead |
 | Requirements | FR-EVL-001..004, FR-LRN-003/004, FR-RTR-007, FR-REL-001, G-2 |
-| Last updated | 2026-12-05 |
+| Last updated | 2026-12-06 |
 
 ## 1. Principle
 
@@ -36,7 +36,7 @@ No model, adapter, quantised variant, prompt template, router policy, judge or g
 | Splits | `dev` (30%, used for iteration) and `test` (70%, used for gates only; access logged) |
 | Refresh | Quarterly review; add items from production failure modes (with opt-in data only) |
 
-Initial families (phase 1, to be confirmed with pilot tenants): `classification.intent`, `extraction.invoice`, `summarisation.ticket`, `rag.qa_internal_docs`, `chat.general_assistant`, `codegen.sql`.
+Initial build families (selected in build decision D-4): `classification.intent`, `extraction.invoice`, and `rag.qa_internal_docs`. These are the only families required for initial local Gates 1 and 2. Pilot onboarding must confirm the workload and add or revise families before any production quality claim. Candidate follow-on families include `summarisation.ticket`, `chat.general_assistant`, and `codegen.sql`; each needs a versioned golden set and its own evaluation evidence before an arm serves it.
 
 ## 4. Metrics per family
 

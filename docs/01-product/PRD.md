@@ -3,10 +3,10 @@
 | Field | Value |
 |-------|-------|
 | Product | Self-Optimizing LLM Inference Platform (`sopi`) |
-| Document version | 0.2 (Draft) — local-only build target added (ADR-0016) |
+| Document version | 0.3 (Draft) — initial workload and production-readiness boundary clarified |
 | Owner | Alok Ranjan |
 | Reviewers | Platform Eng Lead, ML Lead, Security Lead, FinOps, SRE Lead (see [Governance](../10-governance/governance.md)) |
-| Last updated | 2026-12-05 |
+| Last updated | 2026-12-06 |
 
 ---
 
@@ -108,7 +108,13 @@ Enterprises that standardise on one frontier API pay frontier prices for every r
 - A-6: **The build runs entirely on the owner's laptop at zero cloud cost** (ADR-0016, [local deployment profile](../11-delivery/local-deployment-profile.md)): RTX 4060 8 GB, 32 GB RAM. Model arms are scaled down (Qwen2.5-1.5B `slm`, Qwen2.5-7B Q4 `mid` on CPU, MockArm `frontier`). Requirements whose verification needs cloud scale (NFR-REL-001, NFR-SCAL-002, H100-specific FR-SRV-003/004) are verified by configuration validation and local simulation, and marked as such in the traceability matrix.
 - A-5: Traffic volume is high enough that GPUs stay busy (see break-even in the [cost model](cost-model.md)); below it, the platform runs as gateway + cache + router over APIs.
 
-### 6.4 Constraints
+### 6.4 Initial workload set and production boundary
+
+The initial build and Gate 1/2 evaluations use the three task families selected in build decision D-4: intent classification, invoice extraction (JSON), and internal-documents RAG QA. These are the first workload set, not a claim that the platform is production-ready for every task family in the v1 scope. The additional families listed in the evaluation specification are candidates for later onboarding and require their own golden sets and evidence.
+
+The current deployment target is local-only. Passing local phase gates validates implementation and relative effects; it does not establish production-scale SLOs, security controls, availability, or unit economics. Production deployment requires the separate readiness gates in the [production-readiness plan](../11-delivery/production-readiness.md) and an explicit deployment decision.
+
+### 6.5 Constraints
 
 - C-1: Data residency: tenant data stays in its configured geography.
 - C-2: No customer data enters training without explicit tenant opt-in (`training_opt_in = true`).
@@ -292,7 +298,7 @@ Priority: **M** = must (v1), **S** = should, **C** = could. Phase = roadmap phas
 | Phase | Weeks | Ships | Exit gate |
 |-------|-------|-------|-----------|
 | 1 Gateway + baseline | 1–4 | OpenAI API, guardrails + PII, exact + semantic cache, frontier APIs only, OTel/Prometheus, golden sets | **Gate 1:** baseline cost and quality measured |
-| 2 Self-hosted serving | 5–10 | AKS GPU pools, vLLM 8B + LoRA and 70B, KEDA, static-rule router, BM-1, BM-2 | **Gate 2:** SLM non-inferior on 3+ task families |
+| 2 Self-hosted serving | 5–10 | AKS GPU pools, vLLM 8B + LoRA and 70B, KEDA, static-rule router, BM-1, BM-2 | **Gate 2:** SLM non-inferior on each of the three initial task families |
 | 3 Learned routing | 11–16 | Bandit router + OPE, cache-aware routing, batch tier on spot, router A/B, BM-3, BM-4 | **Gate 3:** router beats static rules at equal quality |
 | 4 Learning loop | 17–24 | SFT/DPO/GRPO loop, eval gates in CI, shadow + canary, second region, BM-5 | **Gate 4:** 2 consecutive monthly RL rounds with no regression |
 

@@ -6,6 +6,7 @@ This repository is built **spec-first**. Start with [docs/README.md](docs/README
 
 - Traceability: `python tools/traceability.py --check` (every requirement has a test or eval gate)
 - Deployment: local laptop only, zero cloud cost (ADR-0016); Azure is the documented future target.
-- Status: specification draft v0.2; implementation starts after the build plan is approved ([docs/11-delivery/build-plan.md](docs/11-delivery/build-plan.md)).
+- Production readiness: local phase gates do not authorize deployment; see [the readiness plan](docs/11-delivery/production-readiness.md).
+- Status: specification draft v0.3; implementation starts after the build plan is approved ([docs/11-delivery/build-plan.md](docs/11-delivery/build-plan.md)).
 
 All cost and savings figures are MODELLED until a benchmark (BM-n) replaces them.

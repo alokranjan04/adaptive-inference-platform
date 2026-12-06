@@ -29,6 +29,8 @@ Two purposes: (1) **performance tests** that gate releases (TC-PERF-*), and (2) 
 | `extract` | Synthetic invoices/forms → JSON schema | Short output, schema-constrained |
 | `replay-prod` | Redacted production replay (staging only, phase 3+) | Real arrival process |
 
+These load traces exercise serving behavior; they do not define the initial task-quality scope. Gate 1/2 quality evaluations use the three D-4 families in the [eval specification](../07-evals/eval-spec.md). A local benchmark must not be presented as production-scale capacity, availability, or cost evidence; see the [production-readiness plan](../11-delivery/production-readiness.md).
+
 Arrival process: Poisson at target RPS; plus burst profile (3× for 5 min) and diurnal profile for soak.
 
 ## 3. Performance tests (release gates)

@@ -38,8 +38,6 @@ EVAL_MAP: dict[str, list[str]] = {
     "FR-GRD-001": ["EG-5"],
     "FR-GRD-003": ["EG-5"],
     "FR-GRD-004": ["EG-4", "EG-5"],
-    "FR-LRN-005": ["EG-1"],
-    "FR-LRN-008": ["EG-1", "EG-3"],
 }
 
 # Requirements verified by performance tests / benchmarks (performance-benchmark-plan.md).
@@ -60,12 +58,12 @@ PERF_MAP: dict[str, list[str]] = {
     "NFR-PRIV-002": ["TC-DAT-005"],
     "NFR-OBS-001": ["TC-OBS-001", "TC-OBS-002"],
     "NFR-OBS-002": ["TC-OBS-005"],
-    "NFR-MNT-001": ["CI coverage gate"],
-    "NFR-MNT-002": ["CI policy: no manual prod changes (Flux drift detection)"],
+    "NFR-MNT-001": ["TC-MNT-001"],
+    "NFR-MNT-002": ["TC-MNT-002"],
     "NFR-CMP-001": ["TC-API-001", "TC-API-002", "TC-API-003", "TC-API-004"],
-    "NFR-COST-001": ["FinOps monthly review vs cost model"],
+    "NFR-COST-001": ["TC-CST-005"],
     "NFR-AUD-001": ["TC-ADM-002", "TC-ADM-003"],
-    "NFR-PORT-001": ["CI integration suite on docker compose / kind"],
+    "NFR-PORT-001": ["TC-PORT-001"],
     "FR-CST-003": ["TC-CST-003"],
 }
 
@@ -162,8 +160,9 @@ def main() -> int:
         other = EVAL_MAP.get(rid, []) + [t for t in PERF_MAP.get(rid, []) if not t.startswith("TC-")]
         if not tcs and not other:
             missing.append(rid)
+        test_cell = ", ".join(tcs) or ("**GAP**" if not other else "—")
         lines.append(
-            f"| {rid} | {short(text)} | {phase} | {spec_link} | {', '.join(tcs) or '**GAP**'} | {', '.join(other) or '-'} | {LOCAL_STATUS.get(rid, 'local')} |"
+            f"| {rid} | {short(text)} | {phase} | {spec_link} | {test_cell} | {', '.join(other) or '-'} | {LOCAL_STATUS.get(rid, 'local')} |"
         )
     lines += [
         "",

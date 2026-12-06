@@ -13,6 +13,7 @@
 - **Local-only.** Every phase runs on the owner's laptop (RTX 4060 8 GB, 32 GB RAM): docker compose for stateful services, kind for Kubernetes behaviour, vLLM on the GPU for the `slm` arm, Ollama on the CPU for the `mid` arm and judge, MockArm for `frontier`. Azure IaC is written and validated in CI but never applied.
 - **Vertical slices.** Each milestone ends with a demoable path through the system (e.g. "OpenAI SDK → gateway → mock arm → events in lakehouse → Grafana panel").
 - **Phases follow the source roadmap** (24 weeks for 2–4 engineers). For a solo builder, expect roughly 1.5–2× the calendar time; scope cuts are listed per phase.
+- **Production boundary.** Passing any local phase gate is not production approval. A production pilot or scale-up requires the evidence and sign-offs in the [production-readiness plan](production-readiness.md). The current zero-cloud-cost decision remains in force unless explicitly superseded.
 
 ## 2. Tech stack (ADR-0009 accepted; ADR-0010/0015 apply to the production target)
 
@@ -95,8 +96,8 @@ LLMInference/
 | M1.4 Caches | Exact + semantic cache with tenant isolation, eligibility, invalidation; embedder service | TC-CCH-001..012/017 |
 | M1.5 Events & lakehouse | Event producer, bronze/silver tables, data quality checks, usage_daily job | TC-GW-026, TC-DAT-002..004, TC-CST-004 |
 | M1.6 Observability | Metrics catalog, dashboards (overview, gateway, cache, FinOps), alert rules with runbooks | TC-OBS-001..006 |
-| M1.7 Golden sets + eval runner v0 | 3+ task families with ≥ 300 items; baseline evals of frontier arm; reports | FR-EVL-001, EG-1 harness |
-| **Gate 1** | Baseline cost and quality measured on frontier-only traffic (pilot or synthetic replay); dashboards live | Test summary report |
+| M1.7 Golden sets + eval runner v0 | The three D-4 task families, each with ≥ 300 items; baseline evals of frontier arm; reports | FR-EVL-001, EG-1 harness |
+| **Gate 1** | Baseline cost and quality measured for all three initial families on frontier-only traffic (synthetic replay locally); dashboards live | Test summary report |
 
 Solo scope cut if needed: Entra auth (API keys only), Node SDK tests, multilingual embedder.
 
@@ -111,7 +112,7 @@ Solo scope cut if needed: Entra auth (API keys only), Node SDK tests, multilingu
 | M2.5 Static router + cascade | Router library (rules + static policy + logging with propensities, 2% exploration), circuit breakers, cascade | TC-RTR-001..014, TC-GW-020..025 |
 | M2.6 Eval gates in CI | EG-1..EG-6 automation, quantised variants, release freezes, manual promotion with audit | TC-EVL-*, TC-REL-001/006/007 |
 | M2.7 BM-1 and BM-2 (LOCAL-MEASURED) | Serving configs on the RTX 4060; Pareto per family across slm / mid / frontier-mock; static routing table from BM-2 | Perf plan §4 |
-| **Gate 2** | SLM non-inferior on ≥ 3 task families (EG-1/EG-2) | Eval reports |
+| **Gate 2** | SLM non-inferior on each of the three initial families (EG-1/EG-2); local results are labelled `LOCAL-MEASURED` and do not certify production hardware | Eval reports |
 
 Decision point: if Gate 2 fails for most families, stop GPU spend and continue as gateway + router over APIs (ADR-0002).
 
@@ -145,7 +146,7 @@ Decision point: if Gate 2 fails for most families, stop GPU spend and continue a
 | 0–4 | Laptop only: docker compose + kind + vLLM (GPU) + Ollama (CPU) | $0 |
 | Optional later | Azure `dev` from the existing Terraform, only if the owner decides to (needs a GPU quota request) | Capped by the `sopi-monthly-50` budget alert |
 
-Details, VRAM budget and fidelity of each local substitute: [local deployment profile](local-deployment-profile.md).
+Details, VRAM budget and fidelity of each local substitute: [local deployment profile](local-deployment-profile.md). Production evidence requirements and go/no-go gates: [production-readiness plan](production-readiness.md).
 
 ## 6. Workstream sequencing and critical path
 
